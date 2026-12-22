@@ -114,6 +114,8 @@ class Turns:
             self.db.update_job(job["id"], status="transcribing")
             stt = self.provider("stt")
             path = self.storage.path(rec["path"])
+            if not path.exists():  # removed by RECORDING_RETENTION before it could be transcribed
+                raise ProviderError("expired", "The recording has expired.")
             text = await stt.transcribe(path.read_bytes(), path.name, rec["mime"])
             self.db.insert("transcripts", id=new_id(), recording_id=rec["id"], text=text,
                            provider=stt.name, model=stt.model, created_at=now())

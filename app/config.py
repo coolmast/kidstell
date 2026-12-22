@@ -1,6 +1,8 @@
 """All settings come from environment variables. Keys never leave the backend."""
 import os
+import re
 from dataclasses import dataclass, field
+from datetime import timedelta
 from functools import cached_property
 from pathlib import Path
 
@@ -31,8 +33,21 @@ class Config:
     openai_image_model: str = field(default_factory=lambda: _env("OPENAI_IMAGE_MODEL", "gpt-image-2.6-flare"))
     openai_image_quality: str = field(default_factory=lambda: _env("OPENAI_IMAGE_QUALITY", "low"))
     illustration_size: str = field(default_factory=lambda: _env("ILLUSTRATION_SIZE", "1008x672"))
+    recording_retention: str = field(default_factory=lambda: _env("RECORDING_RETENTION", "forever"))
     parent_pin: str = field(default_factory=lambda: _env("PARENT_PIN"))
 
     @cached_property
     def locale(self) -> dict:
         return i18n.load(self.app_language)
+
+    @cached_property
+    def recording_max_age(self) -> timedelta | None:
+        """None means keep forever. Anything unclear is an error: a typo must never delete recordings."""
+        value = self.recording_retention.lower()
+        if value == "forever":
+            return None
+        match = re.fullmatch(r"([1-9][0-9]{0,5})([hd])", value)
+        if not match:
+            raise ValueError(f"RECORDING_RETENTION={value!r}: use 'forever', hours like '12h' or days like '30d'")
+        number = int(match[1])
+        return timedelta(hours=number) if match[2] == "h" else timedelta(days=number)

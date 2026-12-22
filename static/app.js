@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const MOTIFS = { castle: "🏰", dragon: "🐉", princess: "👸", girl_knight: "🛡️",
                  knight: "⚔️", forest: "🌲", horse: "🐴", unicorn: "🦄" };
-const ICON_ERROR = { silence: "not_heard", refused: "try_other" };
+const ICON_ERROR = { silence: "not_heard", refused: "try_other", expired: "try_other" };
 let TEXT = {};  // UI texts in the configured language
 
 let storyId = null, story = null, recorder = null, polling = 0, busy = false, lastAudio = null;

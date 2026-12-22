@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import secrets
 import time
@@ -9,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import providers
+from . import providers, retention
 from .config import BLOCKS, Config
 from .db import DB, new_id, now
 from .hints import hint_path
@@ -39,6 +40,7 @@ def create_app(config: Config | None = None) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     config = config or Config()
     locale = config.locale  # fails early for an unknown APP_LANGUAGE
+    max_age = config.recording_max_age  # fails early for an unclear RECORDING_RETENTION
     storage = Storage(config.data_dir)
     db = DB(storage.root / "kidstell.db")
     turns = Turns(config, db, storage)
@@ -49,7 +51,10 @@ def create_app(config: Config | None = None) -> FastAPI:
             logging.getLogger("kidstell").warning("%s: %s", block, problem)
         turns.resume()
         turns.pictures.resume()
+        cleaner = asyncio.create_task(retention.run(db, storage, max_age)) if max_age else None
         yield
+        if cleaner:
+            cleaner.cancel()
 
     app = FastAPI(title="KidsTell", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.turns = turns

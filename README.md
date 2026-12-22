@@ -13,7 +13,8 @@ Available in English and German (`APP_LANGUAGE`).
 - One illustration per part (watercolor or colored pencil), drawn in the background
 - A printable coloring page, drawn when a child taps for it
 - Parents' area (hold the gear for 3 seconds, then PIN) to choose providers and drawing style
-- No delete function, neither in the UI nor in the API. No telemetry, no external CDNs.
+- No delete function, neither in the UI nor in the API. Voice recordings can optionally expire.
+- No telemetry, no external CDNs.
 
 ## Quick start
 
@@ -76,7 +77,14 @@ the language, used in the prompts). `pytest` checks that no key is missing. Pull
 ## Data and backup
 
 Everything is in the Docker volume `kidstell-data`: `kidstell.db` and `stories/<id>/…`. Data is only
-ever added. Back up while the app is stopped:
+ever added, with one optional exception:
+
+`RECORDING_RETENTION` (default `forever`) sets how long the voice recordings are kept, for example
+`12h` or `30d`. The app checks at startup and every 10 minutes and **permanently deletes** older
+recordings, including ones made before you set it. Transcripts, story texts, read-aloud audio and
+pictures stay. This does not reach your backups, nor copies held by the speech-to-text provider.
+
+Back up while the app is stopped:
 
     docker compose stop
     docker run --rm -v kidstell-data:/data:ro -v "$PWD":/backup alpine tar czf /backup/kidstell-backup.tgz -C /data .

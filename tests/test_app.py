@@ -3,6 +3,7 @@ import base64
 import json
 import sqlite3
 import time
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import httpx
@@ -10,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from websockets.asyncio.server import serve
 
-from app import i18n
+from app import i18n, retention
 from app.config import Config
 from app.main import create_app
 from app.providers import anthropic_story, openai
@@ -314,3 +315,39 @@ def test_old_motif_keys_still_show(client):
     job = wait(client, client.post("/api/motif", json={"motif": "dragon", "client_token": "o"}).json())
     client.app.state.turns.db.con.execute("UPDATE jobs SET motif='drache'")
     assert client.get("/api/stories").json()[0]["motif"] == "dragon" and job["status"] == "done"
+
+
+def test_retention_setting(tmp_path):
+    assert config(tmp_path).recording_max_age is None
+    assert config(tmp_path, recording_retention="12h").recording_max_age == timedelta(hours=12)
+    assert config(tmp_path, recording_retention="30D").recording_max_age == timedelta(days=30)
+    for bad in ("0d", "30", "30 days", "-1h", "1w"):
+        with pytest.raises(ValueError):
+            create_app(config(tmp_path, recording_retention=bad))
+
+
+def test_retention_removes_only_old_recordings(client, tmp_path):
+    job = wait(client, upload(client, "/api/stories", "r"))
+    db, storage = client.app.state.turns.db, client.app.state.turns.storage
+    others = {p for p in tmp_path.glob("stories/**/*.*") if p.parent.name != "recordings"}
+    later = datetime.now(timezone.utc) + timedelta(days=2)
+    assert retention.purge(db, storage, timedelta(days=3), now=later) == 0
+    db.con.execute("UPDATE jobs SET status='transcribing'")
+    assert retention.purge(db, storage, timedelta(days=1), now=later) == 0  # still in use
+    db.con.execute("UPDATE jobs SET status='done'")
+    assert retention.purge(db, storage, timedelta(days=1), now=later) == 1
+    assert not list(tmp_path.glob("stories/*/recordings/*"))
+    assert all(p.exists() for p in others)
+    assert db.one("SELECT COUNT(*) n FROM recordings")["n"] == db.one("SELECT COUNT(*) n FROM transcripts")["n"] == 1
+    assert client.get(f"/api/stories/{job['story_id']}").json()["sections"][0]["audio"]
+
+
+def test_expired_recording_cannot_be_retried(tmp_path):
+    cfg = config(tmp_path, providers={**FAKE, "stt": "local"})
+    with TestClient(create_app(cfg)) as c:
+        job = wait(c, upload(c, "/api/stories", "x"))
+        turns = c.app.state.turns
+        assert retention.purge(turns.db, turns.storage, timedelta(0)) == 1
+        turns.config.providers["stt"] = "fake"
+        job = wait(c, c.post(f"/api/jobs/{job['id']}/retry").json())
+        assert (job["status"], job["error"]) == ("failed", "expired")
