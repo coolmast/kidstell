@@ -4,6 +4,7 @@ therefore only drawn when a child taps for one."""
 import asyncio
 import json
 import logging
+import re
 from collections import defaultdict
 
 from .db import DB, new_id, now
@@ -24,6 +25,22 @@ def current_figures(db: DB, story_id: str, sections: list[dict], before: int | N
         if row["section_id"] in valid:
             sheet[row["name"]] = row
     return list(sheet.values())
+
+
+def named_figures(db: DB, story_id: str, sections: list[dict], text: str) -> list[dict]:
+    """For sections written before there were scenes: the characters whose name (or its last word, as in
+    "Frieda" for "Ritterin Frieda") occurs in the text, each with its earliest sheet, in order of appearance."""
+    valid = {s["id"] for s in sections}
+    first = {}
+    for row in db.all("SELECT * FROM figures WHERE story_id=? ORDER BY created_at", story_id):
+        if row["section_id"] in valid:
+            first.setdefault(row["name"], row)
+    found = []
+    for name, row in first.items():
+        match = re.search(rf"\b{re.escape(name.split()[-1])}", text)
+        if match:
+            found.append((match.start(), row))
+    return [row for _, row in sorted(found, key=lambda item: item[0])]
 
 
 class Pictures:
@@ -119,6 +136,8 @@ class Pictures:
         sheet = {f["name"]: f for f in current_figures(self.db, story_id, sections + [section])}
         names = json.loads(scene["figure_names"]) if scene else []
         visible = [sheet[n] for n in names if n in sheet]
+        if not scene:
+            visible = named_figures(self.db, story_id, self.turns.current_sections(story_id), section["text"])
         references, referenced = [], []
         for figure in visible[:MAX_REFERENCES]:
             references.append(await self._reference(painter, story_id, figure, style))

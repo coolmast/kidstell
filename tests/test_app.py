@@ -15,6 +15,7 @@ from websockets.asyncio.server import serve
 from app import i18n, retention
 from app.config import Config
 from app.main import create_app
+from app.pictures import named_figures
 from app.providers import anthropic_story, openai
 from app.providers.base import ProviderError
 from app.turns import MOTIFS
@@ -360,3 +361,12 @@ def test_frontend_is_never_served_stale(client):
     for name in ("style.css", "app.js"):
         url = re.search(rf'"(/{name}\?v=[0-9a-f]{{12}})"', page.text)[1]
         assert client.get(url).headers["cache-control"] == "no-cache"
+
+
+def test_old_sections_without_scene_get_named_references(client):
+    job = wait(client, upload(client, "/api/stories", "n"))
+    db, sid = client.app.state.turns.db, job["story_id"]
+    sections = client.app.state.turns.current_sections(sid)
+    names = lambda text: [f["name"] for f in named_figures(db, sid, sections, text)]
+    assert names("Then Mira laughed.") == ["Mira"]
+    assert names("Nobody was there, only a miracle.") == []
