@@ -42,6 +42,6 @@ jobs:
           ignore-unfixed: true
           # Findings already reviewed and accepted, scoped to their exact
           # files - see .trivyignore.yaml for the reasoning per rule.
-          trivyignores: .trivyignore.yaml
+          # trivyignores: .trivyignore.yaml
           exit-code: "1"
           format: table
