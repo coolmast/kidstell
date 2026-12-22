@@ -28,7 +28,6 @@
     "parents_hold": "Parents' area (hold for 3 seconds)",
     "back": "Back",
     "rewrite": "Try it differently",
-    "replay": "Listen again",
     "tell": "Tell",
     "picture_help": "Pictures to tap",
     "listen_part": "Listen to this part",
@@ -55,6 +54,10 @@
     "too_many_attempts": "Too many attempts, please wait 5 minutes.",
     "no_key": "API key is missing.",
     "not_built": "Provider is not set up.",
-    "unknown": "Unknown provider."
+    "unknown": "Unknown provider.",
+    "play_all": "Listen to the whole story",
+    "pause": "Pause",
+    "resume": "Continue",
+    "stop": "Stop"
   }
 }

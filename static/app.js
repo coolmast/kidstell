@@ -5,26 +5,87 @@ const MOTIFS = { castle: "🏰", dragon: "🐉", princess: "👸", girl_knight: 
 const ICON_ERROR = { silence: "not_heard", refused: "try_other", expired: "try_other" };
 let TEXT = {};  // UI texts in the configured language
 
-let storyId = null, story = null, recorder = null, polling = 0, busy = false, lastAudio = null;
+let storyId = null, story = null, recorder = null, polling = 0, busy = false;
 let pendingUpload = null;  // kept until the server has confirmed the recording
 
 // A single audio element: iOS only allows playback after a touch.
 const player = new Audio();
 let unlocked = false;
+let track = null;  // what is loaded right now: {url, hint}
+let queue = [], total = 0;  // the sections still to come, and how many were queued
 const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
 document.addEventListener("pointerdown", () => {
   if (unlocked) return;
   unlocked = true;
+  if (track) return;
   player.src = SILENCE;
   player.play().catch(() => { unlocked = false; });
 }, true);
 
-function play(url) {
-  if (recorder) return;
-  player.src = url;
-  player.play().catch(() => {});
+function resume() {
+  const item = track;
+  player.play().catch((e) => {
+    if (track !== item || e.name !== "NotAllowedError") return;
+    if (item.hint) stop(); else paint();  // autoplay was blocked: the story waits behind the play button
+  });
 }
-const hint = (key) => play(`/api/hints/${key}`);
+
+function load(url, hint) {
+  if (recorder) return;
+  track = { url, hint };
+  player.src = url;
+  resume();
+  paint();
+  if (!hint && total > 1) toolsFor(url)?.closest(".page").scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+function playSections(sections) {
+  const urls = sections.map((s) => s.audio).filter(Boolean);
+  if (!urls.length || recorder) return;
+  queue = urls.slice(1); total = urls.length;
+  load(urls[0], false);
+}
+const playLast = () => playSections(story.sections.slice(-1));
+
+function hint(key) {
+  if (recorder) return;
+  queue = []; total = 1;
+  load(`/api/hints/${key}`, true);
+}
+
+function stop() {
+  track = null; queue = [];
+  player.pause();
+  paint();
+}
+const togglePause = () => { if (player.paused) resume(); else player.pause(); };
+
+const toolsFor = (url) => [...document.querySelectorAll(".page .tools")].find((t) => t.dataset.audio === url);
+
+// Shows on screen what is playing, so it is visible even when the device is muted.
+function paint() {
+  $("player").hidden = !track;
+  $("player").classList.toggle("paused", player.paused);
+  $("toggle").textContent = player.paused ? "▶️" : "⏸️";
+  $("toggle").setAttribute("aria-label", (player.paused ? TEXT.resume : TEXT.pause) || "");
+  $("count").textContent = total > 1 ? `${total - queue.length}/${total}` : "";
+  for (const tools of document.querySelectorAll(".page .tools")) {
+    const active = !!track && tools.dataset.audio === track.url;
+    tools.closest(".page")?.classList.toggle("speaking", active);
+    const listen = tools.querySelector(".listen");
+    if (listen) listen.textContent = active ? (player.paused ? "▶️" : "⏸️") : "🔊";
+  }
+}
+function progress() {
+  $("progress").style.width = `${player.duration ? (100 * player.currentTime) / player.duration : 0}%`;
+}
+player.onplaying = player.onpause = paint;
+player.ontimeupdate = player.onloadedmetadata = player.onemptied = progress;
+player.onended = () => {
+  if (!track) return;
+  if (queue.length) load(queue.shift(), false); else stop();
+};
+player.onerror = () => { if (track) stop(); };
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 async function api(path, options) {
@@ -36,7 +97,7 @@ async function api(path, options) {
 // ---- Home screen ----
 async function showHome(speak) {
   polling++; drawingRun++; closeViewer(); storyId = story = null; busy = false;
-  player.pause();
+  stop();
   $("story").hidden = true; $("home").hidden = false;
   if (speak) hint("welcome");
   const stories = await api("/api/stories");
@@ -63,7 +124,7 @@ function showStory() {
 }
 
 async function openStory(id) {
-  polling++; storyId = id; showStory();
+  polling++; storyId = id; stop(); showStory();
   story = await api(`/api/stories/${id}`);
   render();
   const job = story.job;
@@ -71,8 +132,7 @@ async function openStory(id) {
   else {
     setBusy(false);
     if (job?.status === "failed" && !ICON_ERROR[job.error]) showRetry(() => retryJob(job.id));
-    const last = story.sections.at(-1);
-    if (last && last.audio) play(last.audio);
+    playLast();
   }
 }
 
@@ -104,8 +164,8 @@ function render() {
     page.append(tools);
     return page;
   }));
+  paint();
   $("pages").lastElementChild?.scrollIntoView({ block: "start" });
-  lastAudio = sections.at(-1)?.audio ?? null;
   watchPictures();
 }
 
@@ -133,7 +193,12 @@ function fillTools(tools, s) {
     return b;
   };
   tools.replaceChildren();
-  if (s.audio) tools.append(button("🔊", TEXT.listen_part, () => play(s.audio)));
+  tools.dataset.audio = s.audio || "";
+  if (s.audio) {
+    const listen = button("🔊", TEXT.listen_part, () => (track?.url === s.audio ? togglePause() : playSections([s])));
+    listen.className = "listen";
+    tools.append(listen);
+  }
   if (s.image) tools.append(button("🖍️", TEXT.coloring, () => openColoring(s)));
 }
 
@@ -156,6 +221,7 @@ async function watchPictures() {
       if (old.image !== s.image || old.coloring !== s.coloring || old.audio !== s.audio) fillTools(page.querySelector(".tools"), s);
       story.sections[i] = s;
     }
+    paint();
   }
 }
 
@@ -198,7 +264,7 @@ function setBusy(value) {
   $("mic").disabled = value;
   $("help").disabled = value;
   $("rewrite").disabled = value || !story?.sections.length;
-  $("replay").disabled = !lastAudio;
+  $("all").disabled = !story?.sections.some((s) => s.audio);
   if (value) $("pictures").hidden = true;
 }
 
@@ -218,7 +284,7 @@ async function follow(job) {
         if (run !== polling) return;
         render(); setBusy(job.status !== "done"); shown = true;
       }
-      if (job.status === "done") { if (lastAudio) play(lastAudio); return; }
+      if (job.status === "done") { playLast(); return; }
       if (job.status === "failed") {
         setBusy(false);
         hint(ICON_ERROR[job.error] || "error");
@@ -267,7 +333,7 @@ async function toggleRecording() {
   } catch (e) {
     return hint("microphone");
   }
-  player.pause();
+  stop();
   $("pictures").hidden = true;
   const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m));
   const chunks = [], started = Date.now(), target = storyId;
@@ -314,7 +380,9 @@ $("new").onclick = newStory;
 $("back").onclick = () => { if (recorder) recorder.stop(); showHome(false); };
 $("mic").onclick = toggleRecording;
 $("help").onclick = () => { $("pictures").hidden = !$("pictures").hidden; };
-$("replay").onclick = () => lastAudio && play(lastAudio);
+$("all").onclick = () => playSections(story.sections);
+$("toggle").onclick = togglePause;
+$("stop").onclick = stop;
 $("rewrite").onclick = () => {
   if (busy || !storyId) return;
   const form = new FormData();
@@ -408,5 +476,5 @@ async function start() {
 start();
 // The first hint needs a touch (autoplay policy).
 document.addEventListener("pointerup", (e) => {
-  if (!$("home").hidden && !e.target.closest("button, dialog")) hint("welcome");
+  if (!$("home").hidden && !e.target.closest("button, dialog, #player")) hint("welcome");
 }, { once: true });

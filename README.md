@@ -8,6 +8,7 @@ Available in English and German (`APP_LANGUAGE`).
 ## What it does
 
 - Tell a story by voice or start by tapping a picture; continue it any time from the bookshelf
+- Listen to one part or the whole story, with pause, continue and stop, and a visible playing indicator
 - "Try it differently" writes a new version of the last part (nothing is overwritten)
 - Character sheets with a reference picture keep characters recognizable
 - One illustration per part (watercolor or colored pencil), drawn in the background

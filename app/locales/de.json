@@ -28,7 +28,6 @@
     "parents_hold": "Elternbereich (3 Sekunden halten)",
     "back": "Zurück",
     "rewrite": "Noch mal anders",
-    "replay": "Noch einmal hören",
     "tell": "Erzählen",
     "picture_help": "Bilder zum Antippen",
     "listen_part": "Diesen Teil hören",
@@ -55,6 +54,10 @@
     "too_many_attempts": "Zu viele Versuche, bitte 5 Minuten warten.",
     "no_key": "API-Key fehlt.",
     "not_built": "Anbieter ist nicht eingerichtet.",
-    "unknown": "Unbekannter Anbieter."
+    "unknown": "Unbekannter Anbieter.",
+    "play_all": "Ganze Geschichte hören",
+    "pause": "Pause",
+    "resume": "Weiter",
+    "stop": "Stopp"
   }
 }

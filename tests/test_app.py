@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+import re
 import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
@@ -351,3 +352,11 @@ def test_expired_recording_cannot_be_retried(tmp_path):
         turns.config.providers["stt"] = "fake"
         job = wait(c, c.post(f"/api/jobs/{job['id']}/retry").json())
         assert (job["status"], job["error"]) == ("failed", "expired")
+
+
+def test_frontend_is_never_served_stale(client):
+    page = client.get("/")
+    assert page.headers["cache-control"] == "no-cache"
+    for name in ("style.css", "app.js"):
+        url = re.search(rf'"(/{name}\?v=[0-9a-f]{{12}})"', page.text)[1]
+        assert client.get(url).headers["cache-control"] == "no-cache"

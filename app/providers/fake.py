@@ -29,7 +29,7 @@ class FakeTTS:
     name = model = voice = "fake"
 
     async def speak(self, text):
-        return Speech(wav_bytes(b"\x00\x00" * (SAMPLE_RATE // 2)), text)
+        return Speech(wav_bytes(b"\x00\x00" * (SAMPLE_RATE * 3)), text)
 
 
 PNG = base64.b64decode(

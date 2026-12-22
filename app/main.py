@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 import secrets
 import time
@@ -6,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -312,6 +313,23 @@ def create_app(config: Config | None = None) -> FastAPI:
             "name": locale["app_name"], "short_name": locale["app_short_name"], "lang": locale["code"],
             "start_url": "/", "display": "standalone", "background_color": "#f7f0ff", "theme_color": "#5b3f8c",
             "icons": [{"src": f"/icons/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)]})
+
+    # Phones keep old stylesheets and scripts otherwise: version them by content and always revalidate.
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    for name in ("style.css", "app.js"):
+        version = hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:12]
+        page = page.replace(f'"/{name}"', f'"/{name}?v={version}"')
+
+    @app.get("/")
+    def index():
+        return HTMLResponse(page)
+
+    @app.middleware("http")
+    async def revalidate(request, call_next):
+        response = await call_next(request)
+        if not request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
     return app

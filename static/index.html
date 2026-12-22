@@ -29,11 +29,19 @@
     <div id="waiting" hidden><span>✨</span><span>📖</span><span>✨</span></div>
     <div id="pictures" hidden></div>
     <footer>
-      <button id="replay" class="round" data-label="replay">🔊</button>
+      <button id="all" class="round" data-label="play_all">📖</button>
       <button id="mic" class="round big" data-label="tell">🎤</button>
       <button id="help" class="round" data-label="picture_help">🖼️</button>
     </footer>
   </main>
+
+  <div id="player" hidden>
+    <button id="toggle">⏸️</button>
+    <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <small id="count"></small>
+    <button id="stop" data-label="stop">⏹️</button>
+    <div id="progress"></div>
+  </div>
 
   <div id="viewer" hidden>
     <img id="viewerImage" alt="">
