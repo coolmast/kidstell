@@ -94,6 +94,10 @@ Never run `docker compose down -v`: it deletes the volume.
 
 ## License
 
-[Apache 2.0](LICENSE). Contributions, including new languages, are accepted under the same license.
+Copyright 2026 coolmast. [GNU AGPL 3.0 only](LICENSE): you may use, change and share the
+app, also commercially, but if you distribute a modified version or let others use it over a network,
+you have to offer them its source code under the same license. For contributions see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 Models, online services and dependencies have their own licenses and terms. Note that the larger
 FLUX.2 klein 9B and FLUX.2 dev models are licensed for non-commercial use only.
