@@ -1,0 +1,47 @@
+name: Trivy
+
+# Security scan for pull requests against main (misconfigurations in the
+# Kubernetes manifests, leaked secrets, vulnerable deps in any lockfiles).
+# Make it a required status check ("Trivy scan") in the branch protection of
+# `main` to block merges on findings.
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly, so new CVEs in unchanged dependencies show up too.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trivy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy:
+    name: Trivy scan
+    # Pure filesystem scan, no cluster/network access needed - GitHub-hosted
+    # runners are fine here (unlike sonarqube.yml, which needs to reach the
+    # self-hosted SonarQube instance).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          # Only fail on issues that can actually be fixed by an update.
+          ignore-unfixed: true
+          # Findings already reviewed and accepted, scoped to their exact
+          # files - see .trivyignore.yaml for the reasoning per rule.
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+          format: table
