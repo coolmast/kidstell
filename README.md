@@ -49,7 +49,8 @@ Uses `sd-server` from [stable-diffusion.cpp](https://github.com/leejet/stable-di
 FLUX.2 klein 4B. Tested with the Vulkan build on a Radeon 780M iGPU (ROCm crashed there): about 30 s
 per picture without and 70 s with two reference characters, about 50 s for a coloring page.
 
-Model files (check their licenses):
+Model files (all three are published under Apache 2.0, checked in December 2026; Black Forest Labs
+states this for the FLUX.2 autoencoder, not the whole `flux2-dev` repository it is linked from):
 
 - [flux-2-klein-4b-Q8_0.gguf](https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF)
 - [Qwen3-4B-Q4_K_M.gguf](https://huggingface.co/unsloth/Qwen3-4B-GGUF)
@@ -90,3 +91,9 @@ Never run `docker compose down -v`: it deletes the volume.
     .venv/bin/python tools/e2e.py /tmp     # click-through in Chrome, no API keys needed
     STT_PROVIDER=fake STORY_PROVIDER=fake TTS_PROVIDER=fake IMAGE_PROVIDER=fake \
       .venv/bin/uvicorn --factory app.main:create_app
+
+## License
+
+[Apache 2.0](LICENSE). Contributions, including new languages, are accepted under the same license.
+Models, online services and dependencies have their own licenses and terms. Note that the larger
+FLUX.2 klein 9B and FLUX.2 dev models are licensed for non-commercial use only.
