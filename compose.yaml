@@ -1,0 +1,13 @@
+services:
+  kidstell:
+    build: .
+    env_file: .env
+    ports:
+      - "${APP_PORT:-8765}:8000"
+    volumes:
+      - kidstell-data:/data
+    restart: unless-stopped
+
+volumes:
+  kidstell-data:
+    name: kidstell-data

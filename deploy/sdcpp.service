@@ -1,0 +1,24 @@
+# Local image server (stable-diffusion.cpp with Vulkan, FLUX.2 klein). Setup on the GPU machine, as root:
+#   - unpack a Vulkan release of stable-diffusion.cpp into /opt/sdcpp
+#   - put flux-2-klein-4b-Q8_0.gguf, Qwen3-4B-Q4_K_M.gguf and flux2-vae.safetensors there (see README)
+#   - replace LAN_IP with the machine's address, save this file as /etc/systemd/system/sdcpp.service
+#   - systemctl daemon-reload && systemctl enable --now sdcpp     (logs: journalctl -u sdcpp -f)
+# The server has no authentication: keep it reachable from your home network only.
+[Unit]
+Description=stable-diffusion.cpp image server (FLUX.2 klein, Vulkan)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/sdcpp
+Environment=LD_LIBRARY_PATH=/opt/sdcpp
+ExecStart=/opt/sdcpp/sd-server --listen-ip LAN_IP --listen-port 1234 \
+  --diffusion-model /opt/sdcpp/flux-2-klein-4b-Q8_0.gguf \
+  --llm /opt/sdcpp/Qwen3-4B-Q4_K_M.gguf \
+  --vae /opt/sdcpp/flux2-vae.safetensors \
+  --cfg-scale 1.0
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

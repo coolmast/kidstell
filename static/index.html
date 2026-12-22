@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#5b3f8c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>KidsTell</title>
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="home" class="screen">
+    <div class="castle" aria-hidden="true">🏰</div>
+    <button id="new" class="round big" data-label="new_story">➕</button>
+    <div id="shelf" data-label="bookshelf"></div>
+    <button id="parents" data-label="parents_hold">⚙️</button>
+  </main>
+
+  <main id="story" class="screen" hidden>
+    <header>
+      <button id="back" class="round" data-label="back">🏠</button>
+      <h1 id="title"></h1>
+      <button id="rewrite" class="round" data-label="rewrite">🔄</button>
+    </header>
+    <div id="pages"></div>
+    <div id="waiting" hidden><span>✨</span><span>📖</span><span>✨</span></div>
+    <div id="pictures" hidden></div>
+    <footer>
+      <button id="replay" class="round" data-label="replay">🔊</button>
+      <button id="mic" class="round big" data-label="tell">🎤</button>
+      <button id="help" class="round" data-label="picture_help">🖼️</button>
+    </footer>
+  </main>
+
+  <div id="viewer" hidden>
+    <img id="viewerImage" alt="">
+    <div id="viewerWait" hidden><span>🖍️</span></div>
+    <div class="bar">
+      <button id="viewerClose" class="round" data-label="close">✖️</button>
+      <button id="viewerPrint" class="round" data-label="print" hidden>🖨️</button>
+    </div>
+  </div>
+
+  <dialog id="parentArea">
+    <form id="pinForm">
+      <h2 data-text="parents_title"></h2>
+      <label><span data-text="pin"></span> <input id="pin" type="password" inputmode="numeric" autocomplete="off"></label>
+      <button data-text="open"></button>
+    </form>
+    <form id="settingsForm" hidden></form>
+    <button id="drawMissing" type="button" hidden>🎨 <span data-text="draw_missing"></span></button>
+    <p id="parentMsg" role="status"></p>
+    <button id="closeParents" type="button" data-text="close"></button>
+  </dialog>
+  <script src="/app.js"></script>
+</body>
+</html>

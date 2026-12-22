@@ -1,0 +1,41 @@
+# Development: the k3s ingress (Traefik) terminates TLS + mTLS and forwards to the app on a development machine.
+# Example only. Replace HOSTNAME, DEV_MACHINE_IP, the certificate secret and the CA secret before applying.
+apiVersion: v1
+kind: Service
+metadata: { name: kidstell-dev }
+spec:
+  ports: [{ port: 80, targetPort: 8765 }]
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: kidstell-dev-1
+  labels: { kubernetes.io/service-name: kidstell-dev }
+addressType: IPv4
+ports: [{ port: 8765 }]
+endpoints: [{ addresses: ["DEV_MACHINE_IP"] }]
+---
+apiVersion: traefik.io/v1alpha1
+kind: TLSOption
+metadata: { name: kidstell-mtls }
+spec:
+  clientAuth:
+    secretNames: [kidstell-client-ca] # secret with key tls.ca
+    clientAuthType: RequireAndVerifyClientCert
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kidstell-dev
+  annotations:
+    # format: <namespace>-<name>@kubernetescrd
+    traefik.ingress.kubernetes.io/router.tls.options: default-kidstell-mtls@kubernetescrd
+spec:
+  tls: [{ hosts: [HOSTNAME], secretName: kidstell-tls }]
+  rules:
+    - host: HOSTNAME
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: kidstell-dev, port: { number: 80 } } }
