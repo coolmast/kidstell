@@ -48,6 +48,10 @@ try:
         expect(page.locator(".page img.picture")).to_have_count(2, timeout=15000)
         page.locator(".page .tools button", has_text="🖍️").first.click()
         expect(page.locator("#viewerImage")).to_be_visible(timeout=15000)
+        with page.expect_download() as download:
+            page.click("#viewerDownload")
+        assert download.value.suggested_filename == "The sneezing egg 1.png"
+        page.screenshot(path=f"{out}/coloring.png")
         page.click("#viewerClose")
         page.click("#help")
         page.screenshot(path=f"{out}/story.png")

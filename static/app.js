@@ -175,7 +175,7 @@ function pictureSlot(s) {
   if (s.image) {
     el = new Image();
     el.src = s.image; el.alt = "";
-    el.onclick = () => view(s.image, false);
+    el.onclick = () => view(s.image);
   } else {
     el = document.createElement("div");
     if (s.drawing) { const span = document.createElement("span"); span.textContent = "🎨"; el.append(span); }
@@ -225,12 +225,29 @@ async function watchPictures() {
   }
 }
 
-// Without url: waiting animation.
-function view(url, printable) {
+// The file is fetched by the page itself: a download of the server URL could miss the client certificate.
+let downloadUrl = "";
+async function offerDownload(url, name) {
+  const run = viewing, link = $("viewerDownload");
+  link.hidden = true;
+  if (!url) return;
+  try {
+    const blob = await (await fetch(url)).blob();
+    if (run !== viewing) return;
+    URL.revokeObjectURL(downloadUrl);
+    link.href = downloadUrl = URL.createObjectURL(blob);
+    link.download = `${name.replace(/[\\/:*?"<>|]+/g, "").trim()}.png`;
+    link.hidden = false;
+  } catch (e) { /* printing and looking still work */ }
+}
+
+// Without url: waiting animation. With a file name: a coloring page that can be printed and saved.
+function view(url, name) {
   $("viewerImage").hidden = !url;
   $("viewerWait").hidden = !!url;
   if (url) $("viewerImage").src = url;
-  $("viewerPrint").hidden = !url || !printable;
+  $("viewerPrint").hidden = !url || !name;
+  offerDownload(name ? url : null, name);
   $("viewer").hidden = false;
 }
 let viewing = 0;  // increases whenever the viewer is closed or reopened
@@ -240,7 +257,8 @@ $("viewerClose").onclick = closeViewer;
 // The coloring page is only drawn on the first tap.
 async function openColoring(section) {
   const run = ++viewing, id = storyId;
-  const show = (url) => { section.coloring = url; view(url, true); hint("coloring_ready"); };
+  const name = `${story.sections[0].title} ${story.sections.findIndex((s) => s.id === section.id) + 1}`;
+  const show = (url) => { section.coloring = url; view(url, name); hint("coloring_ready"); };
   if (section.coloring) return show(section.coloring);
   view(null);
   hint("coloring_wait");

@@ -5,32 +5,102 @@ next part of the story, reads it aloud and draws a picture for it. Meant for you
 
 Available in English and German (`APP_LANGUAGE`).
 
-## What it does
+## Features
 
-- Tell a story by voice or start by tapping a picture; continue it any time from the bookshelf
-- Listen to one part or the whole story, with pause, continue and stop, and a visible playing indicator
-- "Try it differently" writes a new version of the last part (nothing is overwritten)
-- Character sheets with a reference picture keep characters recognizable
-- One illustration per part (watercolor or colored pencil), drawn in the background
-- A printable coloring page, drawn when a child taps for it
-- Parents' area (hold the gear for 3 seconds, then PIN) to choose providers and drawing style
-- No delete function, neither in the UI nor in the API. Voice recordings can optionally expire.
-- No telemetry, no external CDNs.
+**For children (no reading needed)**
+
+- Tell a story by voice; the app transcribes it, writes the next part and reads it aloud, ending with a question
+- Start or continue by tapping a picture (castle, dragon, princess, knights, forest, horse, unicorn)
+- Spoken hints guide through the app
+- Bookshelf with cover pictures; continue any story at any time
+- "Try it differently" writes a new version of the last part
+- Listen to one part or the whole story, with pause, continue and stop; a visible playing indicator and
+  highlighting of the part being read
+- One illustration per part, drawn in the background so nobody has to wait
+- A coloring page on tap, to print or download
+
+**Story quality**
+
+- Child-friendly by instruction: adventures and dragons, nothing cruel or scary
+- Character sheets (looks, clothing, traits) and reference pictures keep characters recognizable
+
+**For parents**
+
+- Parents' area: hold the gear for 3 seconds, then enter the PIN
+- Switch the provider of each building block and the drawing style (watercolor or colored pencil)
+- Draw missing pictures for older stories
+- Optional automatic expiry of the voice recordings
+- English or German, more languages by pull request
+
+**By design**
+
+- Everything is stored (recordings, transcripts, texts, audio, pictures); a new attempt never overwrites
+- No delete function, neither in the UI nor in the API (only the optional expiry of recordings)
+- No telemetry, no external CDNs; API keys stay in the backend
+- Installable on Android and iPad home screens (no offline mode)
 
 ## Quick start
 
     cp .env.example .env    # set APP_LANGUAGE, API keys and PARENT_PIN
     docker compose up -d --build
 
-The app listens on port 8765 (plain HTTP). Browsers only allow the microphone over **HTTPS**, so put
-a TLS reverse proxy in front of it (`deploy/k3s-dev-ingress.yaml` is an example for Traefik with client
-certificates) or try it on the same machine via `http://localhost:8765`.
+Then open `http://localhost:8765`. Other devices need **HTTPS** for the microphone. Full instructions,
+including local pictures, updates and troubleshooting, are in **[SETUP.md](SETUP.md)**.
 
-The app itself has **no login**. Anyone who can reach port 8765 can use it, also past a proxy that
-asks for authentication. Do not expose it to the internet.
+## Configuration
 
-`GET /api/health` shows providers that are not set up. The app never switches to another provider on
-its own. A choice made in the parents' area takes precedence over `.env`.
+All settings are environment variables, normally in `.env`. Restart after changes
+(`docker compose up -d`).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_LANGUAGE` | `en` | Language of UI, spoken hints and new stories: `en` or `de` |
+| `STT_PROVIDER` | `local` | Speech to text: `openai` (`local` is not built yet) |
+| `STORY_PROVIDER` | `local` | Story writer: `anthropic` or `openai` (`local` is not built yet) |
+| `TTS_PROVIDER` | `local` | Read aloud: `openai` (`local` is not built yet) |
+| `IMAGE_PROVIDER` | `local` | Pictures: `local` or `openai` |
+| `OPENAI_API_KEY` | empty | Needed for every `openai` provider |
+| `ANTHROPIC_API_KEY` | empty | Needed for `STORY_PROVIDER=anthropic` |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Base URL for OpenAI requests over HTTP and WebSocket |
+| `OPENAI_STT_MODEL` | `gpt-transcribe` | Transcription model |
+| `OPENAI_TTS_MODEL` | `gpt-realtime-2.1-mini` | Realtime model that reads aloud |
+| `OPENAI_TTS_VOICE` | `marin` | Voice |
+| `ANTHROPIC_STORY_MODEL` | `claude-sonnet-5-6` | Story model with `anthropic` |
+| `OPENAI_STORY_MODEL` | `gpt-6-luna` | Story model with `openai` |
+| `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-flare` | Picture model with `openai` |
+| `OPENAI_IMAGE_QUALITY` | `low` | `low`, `medium` or `high` (online pictures) |
+| `LOCAL_IMAGE_URL` | empty | Address of `sd-server`, needed for `IMAGE_PROVIDER=local` |
+| `ILLUSTRATION_SIZE` | `1008x672` | Size of illustrations, `<width>x<height>` |
+| `RECORDING_RETENTION` | `forever` | `forever`, hours (`12h`) or days (`30d`); older recordings are deleted for good |
+| `PARENT_PIN` | empty | PIN of the parents' area; without it the area stays locked |
+| `APP_PORT` | `8765` | Port on the host (Docker Compose); `127.0.0.1:8765` limits it to this machine |
+| `DATA_DIR` | `data` | Data folder without Docker. The image sets `/data`; do not change it there |
+
+A provider chosen in the parents' area takes precedence over `.env`. The app never switches to another
+provider on its own.
+
+## Security and privacy
+
+**KidsTell is meant for a trusted home network. Do not expose it to the internet as it is.**
+
+- **No login.** Anyone who can reach the app can read and hear all stories, see the pictures, and create
+  new ones, which costs you money with online providers. Put authentication in front of it (for example
+  a reverse proxy with client certificates) and make sure the plain HTTP port cannot be used to bypass it.
+- The **parent PIN** only protects the parents' area. It is a child lock, not access control: after 10
+  wrong attempts it pauses for 5 minutes, and it relies on your HTTPS setup to travel encrypted.
+- There is **no CSRF or Host header protection** and no rate or cost limit. Set spending limits in your
+  OpenAI and Anthropic accounts.
+- **`sd-server` has no authentication.** Keep it reachable from your home network only.
+- **What leaves your network:** recordings of your children's voices go to OpenAI (transcription), the
+  story text to Anthropic or OpenAI (writing) and to OpenAI (reading aloud). With online pictures, scene
+  descriptions and reference pictures go to OpenAI too. Check the providers' data terms.
+- **Stored unencrypted:** recordings, transcripts and stories lie in the data volume and in your backups.
+  `RECORDING_RETENTION` removes old recordings from the volume only, not from backups or providers.
+- Keep `.env` private (`chmod 600 .env`) and never commit it.
+- Stories and pictures are generated by AI. The child-friendly rules are instructions to the models, not
+  a guaranteed filter. Stay close, especially at the beginning.
+- If you offer this to other families, you need accounts, separation of their data and a way to delete
+  it, none of which exists here.
 
 ## Providers
 
@@ -44,21 +114,6 @@ its own. A choice made in the parents' area takes precedence over `.env`.
 **What leaves your network:** recordings of the children's voices go to OpenAI (transcription), the
 story text to Anthropic or OpenAI (writing) and to OpenAI (reading aloud). With online pictures, the
 scene descriptions and reference pictures go to OpenAI too.
-
-## Local pictures
-
-Uses `sd-server` from [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) with
-FLUX.2 klein 4B. Tested with the Vulkan build on a Radeon 780M iGPU (ROCm crashed there): about 30 s
-per picture without and 70 s with two reference characters, about 50 s for a coloring page.
-
-Model files (all three are published under Apache 2.0, checked in December 2026; Black Forest Labs
-states this for the FLUX.2 autoencoder, not the whole `flux2-dev` repository it is linked from):
-
-- [flux-2-klein-4b-Q8_0.gguf](https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF)
-- [Qwen3-4B-Q4_K_M.gguf](https://huggingface.co/unsloth/Qwen3-4B-GGUF)
-- [flux2-vae.safetensors](https://huggingface.co/Comfy-Org/flux2-dev/tree/main/split_files/vae)
-
-`deploy/sdcpp.service` runs it as a systemd service. Then set `LOCAL_IMAGE_URL` in `.env`.
 
 ## Online picture costs
 

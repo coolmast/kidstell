@@ -58,6 +58,7 @@
     "play_all": "Listen to the whole story",
     "pause": "Pause",
     "resume": "Continue",
-    "stop": "Stop"
+    "stop": "Stop",
+    "download": "Download"
   }
 }

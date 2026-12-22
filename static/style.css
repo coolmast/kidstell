@@ -85,3 +85,5 @@ dialog input, dialog select { font: inherit; width: 100%; }
   #player button { width: 48px; height: 48px; font-size: 24px; }
   #count { display: none; }
 }
+#viewer a.round { display: flex; align-items: center; justify-content: center; background: #fff; text-decoration: none;
+  border-radius: 50%; box-shadow: 0 4px 0 #cbb8e8; }
