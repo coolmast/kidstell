@@ -1,6 +1,7 @@
 """Pictures from the sd-server of stable-diffusion.cpp (Vulkan) with FLUX.2 klein."""
 import asyncio
 import base64
+import json
 import time
 
 import httpx
@@ -20,6 +21,8 @@ class LocalImage:
 
     def __init__(self, config: Config):
         self.url = config.local_image_url.rstrip("/")
+        # A server offering several models draws with whatever was used last, unless the request names one.
+        self.selection = config.local_image_model
 
     async def draw(self, prompt: str, references: list[bytes], size: str, fmt: str) -> Picture:
         width, height = map(int, size.split("x"))
@@ -27,6 +30,11 @@ class LocalImage:
                 "output_compression": 92,
                 "sample_params": {"sample_steps": 4, "sample_method": "euler", "guidance": {"txt_cfg": 1.0}},
                 "ref_images": [base64.b64encode(r).decode() for r in references]}
+        if self.selection:
+            try:
+                body["model"] = json.loads(self.selection)
+            except ValueError as e:
+                raise ProviderError("api", f"LOCAL_IMAGE_MODEL is not valid JSON: {e}") from e
         try:
             async with httpx.AsyncClient(base_url=self.url, timeout=60.0) as client:
                 r = await client.post("/sdcpp/v1/img_gen", json=body)

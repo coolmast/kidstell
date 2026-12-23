@@ -30,6 +30,7 @@ class Config:
     anthropic_story_model: str = field(default_factory=lambda: _env("ANTHROPIC_STORY_MODEL", "claude-sonnet-5-6"))
     openai_story_model: str = field(default_factory=lambda: _env("OPENAI_STORY_MODEL", "gpt-6-luna"))
     local_image_url: str = field(default_factory=lambda: _env("LOCAL_IMAGE_URL"))
+    local_image_model: str = field(default_factory=lambda: _env("LOCAL_IMAGE_MODEL"))
     openai_image_model: str = field(default_factory=lambda: _env("OPENAI_IMAGE_MODEL", "gpt-image-2.6-flare"))
     openai_image_quality: str = field(default_factory=lambda: _env("OPENAI_IMAGE_QUALITY", "low"))
     illustration_size: str = field(default_factory=lambda: _env("ILLUSTRATION_SIZE", "1008x672"))

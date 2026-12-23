@@ -100,6 +100,18 @@ In `.env` of the app:
 
 and `docker compose up -d`. If other programs use the same GPU (for example Ollama), mind the memory.
 
+### Optional: more models in the same server
+
+`sd-server` has its own web page on port 1234 and can switch between models there. It only lists files
+inside `/opt/sdcpp/models/{diffusion_models,text_encoders,vae}` and rejects symlinks that lead outside, so
+hard-link the files above (`ln`, without `-s`) and download further models into the same folders.
+
+A switch applies to the whole server, including this app. Pin the app to its model in `.env` (one line):
+
+    LOCAL_IMAGE_MODEL={"recipe":"flux2-klein-4b","models":{"diffusion_model":"diffusion_models/flux-2-klein-4b-Q8_0.gguf","llm":"text_encoders/Qwen3-4B-Q4_K_M.gguf","vae":"vae/flux2-vae.safetensors"}}
+
+FLUX.3 Image Klein has its own licence (FLUX Kommunity License, not Apache 2.0); read it before using it.
+
 ## 6. Update and back up
 
 Back up first (see [README](README.md#data-and-backup)), then:

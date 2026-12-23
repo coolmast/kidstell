@@ -16,7 +16,7 @@ ExecStart=/opt/sdcpp/sd-server --listen-ip LAN_IP --listen-port 1234 \
   --diffusion-model /opt/sdcpp/flux-2-klein-4b-Q8_0.gguf \
   --llm /opt/sdcpp/Qwen3-4B-Q4_K_M.gguf \
   --vae /opt/sdcpp/flux2-vae.safetensors \
-  --cfg-scale 1.0
+  --cfg-scale 1.0 --steps 4
 Restart=on-failure
 RestartSec=10
 

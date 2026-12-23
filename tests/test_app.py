@@ -269,12 +269,14 @@ def test_empty_quota_is_its_own_error(tmp_path, monkeypatch):
 def test_local_image_provider(tmp_path, monkeypatch):
     from app.providers import local_image
     seen = []
+    expected = None
 
     def handler(request):
         seen.append(request.url.path)
         if request.method == "POST":
             body = json.loads(request.content)
             assert len(body["ref_images"]) == 1 and body["width"] == 1008
+            assert body.get("model") == expected
             return httpx.Response(202, json={"id": "j1"})
         return httpx.Response(200, json={"status": "completed",
                                          "result": {"images": [{"b64_json": base64.b64encode(b"img").decode()}]}})
@@ -286,6 +288,11 @@ def test_local_image_provider(tmp_path, monkeypatch):
     painter = local_image.LocalImage(config(tmp_path, local_image_url="http://sd.test:1234"))
     assert asyncio.run(painter.draw("p", [b"x"], "1008x672", "jpeg")).data == b"img"
     assert seen == ["/sdcpp/v1/img_gen", "/sdcpp/v1/jobs/j1"]
+
+    expected = {"recipe": "flux2-klein-4b", "models": {"diffusion_model": "diffusion_models/a.gguf"}}
+    pinned = local_image.LocalImage(config(tmp_path, local_image_url="http://sd.test:1234",
+                                           local_image_model=json.dumps(expected)))
+    assert asyncio.run(pinned.draw("p", [b"x"], "1008x672", "jpeg")).data == b"img"
 
 
 def test_locales_are_complete():

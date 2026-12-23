@@ -73,6 +73,7 @@ All settings are environment variables, normally in `.env`. Restart after change
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-flare` | Picture model with `openai` |
 | `OPENAI_IMAGE_QUALITY` | `low` | `low`, `medium` or `high` (online pictures) |
 | `LOCAL_IMAGE_URL` | empty | Address of `sd-server`, needed for `IMAGE_PROVIDER=local` |
+| `LOCAL_IMAGE_MODEL` | empty | Only if `sd-server` offers several models: the one this app draws with |
 | `ILLUSTRATION_SIZE` | `1008x672` | Size of illustrations, `<width>x<height>` |
 | `RECORDING_RETENTION` | `forever` | `forever`, hours (`12h`) or days (`30d`); older recordings are deleted for good |
 | `PARENT_PIN` | empty | PIN of the parents' area; without it the area stays locked |
