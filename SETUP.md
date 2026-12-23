@@ -38,7 +38,7 @@ checks that providers are configured, not that keys and credit work; this first 
 ## 4. HTTPS for tablets and phones
 
 Browsers allow the microphone only over HTTPS (or on `localhost`). Use any reverse proxy you like, and
-let it require authentication: the app has no login (see [Security](README.md#security-and-privacy)).
+let it require authentication unless you use Google sign-in (see [Security](README.md#security-and-privacy)).
 
 - **Kubernetes with Traefik and client certificates:** `deploy/k3s-dev-ingress.yaml` is an example that
   forwards to the app on another machine. Replace the placeholders.
@@ -53,6 +53,19 @@ let it require authentication: the app has no login (see [Security](README.md#se
 
 Then add the page to the home screen: Chrome on Android: menu → "Add to Home screen". Safari on iPad:
 share → "Add to Home Screen". Allow the microphone when asked.
+
+## Google sign-in (optional)
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/apis/credentials) create an **OAuth
+   client ID** of type "Web application" (or reuse one you have).
+2. Under "Authorized JavaScript origins" add the address the app is reached at, for example
+   `https://kidstell.example.org`. Google accepts HTTPS addresses and `localhost` only.
+3. Set `GOOGLE_CLIENT_ID=...` in `.env` and run `docker compose up -d`.
+4. Sign in first: your account creates the family and is its admin.
+5. **Add more Google accounts:** on the profile screen tap 👪, solve the sum, enter the e-mail address
+   and tap "Invite". That person signs in with the address and accepts.
+
+Removing the variable switches sign-in off again; all stories are then visible to everyone.
 
 ## 5. Local pictures (optional)
 

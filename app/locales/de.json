@@ -20,7 +20,8 @@
     "knight": "Ein Ritter!",
     "forest": "Ein Wald!",
     "horse": "Ein Pferd!",
-    "unicorn": "Ein Einhorn!"
+    "unicorn": "Ein Einhorn!",
+    "who_are_you": "Wer bist du? Tippe auf dein Tier."
   },
   "ui": {
     "new_story": "Neue Geschichte",
@@ -59,6 +60,27 @@
     "pause": "Pause",
     "resume": "Weiter",
     "stop": "Stopp",
-    "download": "Herunterladen"
+    "download": "Herunterladen",
+    "account": "Familie und Konto",
+    "switch_profile": "Profil wechseln",
+    "new_profile": "Neues Profil",
+    "family": "Familie",
+    "profiles": "Profile",
+    "invite": "Einladen",
+    "invite_email": "E-Mail der Einladung",
+    "invite_hint": "Die Person meldet sich mit dieser Adresse an und nimmt die Einladung an.",
+    "accept_invite": "Einladung von {email} annehmen",
+    "not_invited": "Dieses Konto ist noch nicht eingeladen.",
+    "remove": "Entfernen",
+    "hide": "Ausblenden",
+    "restore": "Zurückholen",
+    "leave": "Familie verlassen",
+    "sign_out": "Abmelden",
+    "confirm": "Wirklich?",
+    "login_failed": "Anmeldung fehlgeschlagen.",
+    "google_unreachable": "Keine Verbindung zu Google.",
+    "has_family": "Diese Person gehört schon zu einer Familie.",
+    "email": "Das ist keine E-Mail-Adresse.",
+    "failed": "Das hat nicht geklappt."
   }
 }

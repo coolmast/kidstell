@@ -6,12 +6,13 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import providers, retention
+from .auth import ANIMALS, Auth, verify_google
 from .config import BLOCKS, Config
 from .db import DB, new_id, now
 from .hints import hint_path
@@ -37,7 +38,7 @@ class SettingsIn(BaseModel):
     drawing_style: str | None = None
 
 
-def create_app(config: Config | None = None) -> FastAPI:
+def create_app(config: Config | None = None, verify=verify_google) -> FastAPI:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     config = config or Config()
     locale = config.locale  # fails early for an unknown APP_LANGUAGE
@@ -45,6 +46,9 @@ def create_app(config: Config | None = None) -> FastAPI:
     storage = Storage(config.data_dir)
     db = DB(storage.root / "kidstell.db")
     turns = Turns(config, db, storage)
+    if config.family_signup not in ("first", "open"):
+        raise ValueError("FAMILY_SIGNUP: use 'first' or 'open'")
+    auth = Auth(config, db, verify)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -60,19 +64,33 @@ def create_app(config: Config | None = None) -> FastAPI:
     app = FastAPI(title="KidsTell", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.turns = turns
 
-    def story_or_404(story_id: str):
+    if auth.enabled:
+        app.include_router(auth.router())
+
+    def story_or_404(request: Request, story_id: str):
         if not db.one("SELECT 1 FROM stories WHERE id=?", story_id):
             raise HTTPException(404)
+        auth.check_story(request, story_id)
+
+    def section_story(request: Request, section_id: str):
+        row = db.one("SELECT story_id FROM sections WHERE id=?", section_id)
+        if not row:
+            raise HTTPException(404)
+        auth.check_story(request, row["story_id"])
 
     def job_view(job: dict) -> dict:
         return {k: job[k] for k in ("id", "story_id", "status", "error", "section_id", "position", "kind")}
 
-    def new_story(client_token: str) -> str:
-        row = db.one("SELECT id FROM stories WHERE client_token=?", client_token)
-        if row:
-            return row["id"]
-        story_id = new_id()
-        db.insert("stories", id=story_id, created_at=now(), client_token=client_token)
+    def new_story(request: Request, client_token: str) -> str:
+        profile = auth.profile(request)
+        with db.lock:
+            row = db.one("SELECT id FROM stories WHERE client_token=?", client_token)
+            if row:
+                auth.check_story(request, row["id"])
+                return row["id"]
+            story_id = new_id()
+            db.insert("stories", id=story_id, created_at=now(), client_token=client_token)
+            auth.own(story_id, profile)
         return story_id
 
     def new_job(story_id: str, kind: str, client_token: str, **values) -> dict:
@@ -80,6 +98,8 @@ def create_app(config: Config | None = None) -> FastAPI:
         with db.lock:
             existing = db.one("SELECT * FROM jobs WHERE client_token=?", client_token)
             if existing:
+                if existing["story_id"] != story_id:
+                    raise HTTPException(409, "token")
                 return existing
             marks = ",".join("?" * len(ACTIVE))
             if db.one(f"SELECT 1 FROM jobs WHERE story_id=? AND status IN ({marks})", story_id, *ACTIVE):
@@ -106,9 +126,9 @@ def create_app(config: Config | None = None) -> FastAPI:
         return {"ok": not problems, "problems": problems}
 
     @app.get("/api/stories")
-    def stories():
+    def stories(request: Request):
         result = []
-        for story in db.all("SELECT * FROM stories ORDER BY created_at DESC"):
+        for story in auth.shelf(request):
             sections = turns.current_sections(story["id"])
             if not sections:
                 # First turn failed or still running: the recording stays findable.
@@ -128,8 +148,8 @@ def create_app(config: Config | None = None) -> FastAPI:
         return result
 
     @app.get("/api/stories/{story_id}")
-    def story(story_id: str):
-        story_or_404(story_id)
+    def story(story_id: str, request: Request):
+        story_or_404(request, story_id)
         sections = []
         for s in turns.current_sections(story_id):
             audio = db.one("SELECT id FROM audio WHERE section_id=? ORDER BY created_at DESC LIMIT 1", s["id"])
@@ -156,7 +176,7 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     def save_recording(story_id: str, data: bytes, mime: str, client_token: str) -> dict:
         existing = db.one("SELECT * FROM jobs WHERE client_token=?", client_token)
-        if existing:
+        if existing and existing["story_id"] == story_id:
             return job_view(existing)
         rec_id = new_id()
         # Save the original recording first, everything else afterwards.
@@ -165,14 +185,15 @@ def create_app(config: Config | None = None) -> FastAPI:
         return job_view(new_job(story_id, "recording", client_token, recording_id=rec_id))
 
     @app.post("/api/stories")
-    async def create_from_recording(audio: UploadFile = File(...), client_token: str = Form(...)):
+    async def create_from_recording(request: Request, audio: UploadFile = File(...),
+                                    client_token: str = Form(...)):
         data, mime = await read_upload(audio)
-        return save_recording(new_story(client_token), data, mime, client_token)
+        return save_recording(new_story(request, client_token), data, mime, client_token)
 
     @app.post("/api/stories/{story_id}/recordings")
-    async def continue_with_recording(story_id: str, audio: UploadFile = File(...),
+    async def continue_with_recording(story_id: str, request: Request, audio: UploadFile = File(...),
                                       client_token: str = Form(...)):
-        story_or_404(story_id)
+        story_or_404(request, story_id)
         data, mime = await read_upload(audio)
         return save_recording(story_id, data, mime, client_token)
 
@@ -181,34 +202,36 @@ def create_app(config: Config | None = None) -> FastAPI:
             raise HTTPException(422, "motif")
 
     @app.post("/api/motif")
-    async def create_from_motif(body: MotifIn):
+    async def create_from_motif(body: MotifIn, request: Request):
         check_motif(body.motif)
-        return job_view(new_job(new_story(body.client_token), "motif", body.client_token, motif=body.motif))
+        return job_view(new_job(new_story(request, body.client_token), "motif", body.client_token, motif=body.motif))
 
     @app.post("/api/stories/{story_id}/motif")
-    async def continue_with_motif(story_id: str, body: MotifIn):
-        story_or_404(story_id)
+    async def continue_with_motif(story_id: str, body: MotifIn, request: Request):
+        story_or_404(request, story_id)
         check_motif(body.motif)
         return job_view(new_job(story_id, "motif", body.client_token, motif=body.motif))
 
     @app.post("/api/stories/{story_id}/rewrite")
-    async def rewrite(story_id: str, client_token: str = Form(...)):
-        story_or_404(story_id)
+    async def rewrite(story_id: str, request: Request, client_token: str = Form(...)):
+        story_or_404(request, story_id)
         return job_view(new_job(story_id, "rewrite", client_token))
 
     @app.get("/api/jobs/{job_id}")
-    def job(job_id: str):
+    def job(job_id: str, request: Request):
         row = db.one("SELECT * FROM jobs WHERE id=?", job_id)
         if not row:
             raise HTTPException(404)
+        auth.check_story(request, row["story_id"])
         return job_view(row)
 
     @app.post("/api/jobs/{job_id}/retry")
-    async def retry(job_id: str):
+    async def retry(job_id: str, request: Request):
         with db.lock:
             row = db.one("SELECT * FROM jobs WHERE id=?", job_id)
             if not row:
                 raise HTTPException(404)
+            auth.check_story(request, row["story_id"])
             if row["status"] == "failed":
                 latest = db.one("SELECT id FROM jobs WHERE story_id=? ORDER BY created_at DESC LIMIT 1",
                                 row["story_id"])
@@ -219,14 +242,16 @@ def create_app(config: Config | None = None) -> FastAPI:
         return job_view(db.one("SELECT * FROM jobs WHERE id=?", job_id))
 
     @app.get("/api/audio/{audio_id}")
-    def audio(audio_id: str):
-        row = db.one("SELECT path FROM audio WHERE id=?", audio_id)
+    def audio(audio_id: str, request: Request):
+        row = db.one("SELECT path, section_id FROM audio WHERE id=?", audio_id)
         if not row:
             raise HTTPException(404)
+        section_story(request, row["section_id"])
         return FileResponse(storage.path(row["path"]), media_type="audio/wav")
 
     @app.post("/api/sections/{section_id}/coloring")
-    async def coloring(section_id: str):
+    async def coloring(section_id: str, request: Request):
+        section_story(request, section_id)
         if not newest_image(section_id, "illustration"):
             raise HTTPException(409, "no illustration")
         if not newest_image(section_id, "coloring"):
@@ -234,16 +259,19 @@ def create_app(config: Config | None = None) -> FastAPI:
         return {"coloring": newest_image(section_id, "coloring")}
 
     @app.get("/api/images/{image_id}")
-    def image(image_id: str):
-        row = db.one("SELECT path FROM images WHERE id=?", image_id)
+    def image(image_id: str, request: Request):
+        row = db.one("SELECT path, section_id FROM images WHERE id=?", image_id)
         if not row:
             raise HTTPException(404)
+        section_story(request, row["section_id"])
         media = "image/png" if row["path"].endswith(".png") else "image/jpeg"
         return FileResponse(storage.path(row["path"]), media_type=media,
                             headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     @app.get("/api/hints/{key}")
-    async def hint(key: str):
+    async def hint(key: str, request: Request):
+        if auth.enabled:
+            auth.member(request)  # creating a hint costs money on first use
         if key not in locale["spoken"]:
             raise HTTPException(404)
         try:
@@ -266,6 +294,11 @@ def create_app(config: Config | None = None) -> FastAPI:
             failures.append(time.monotonic())
             raise HTTPException(403, "wrong_pin")
 
+    def require_parent(request: Request, pin: str | None):
+        if auth.enabled:
+            auth.member(request)
+        require_pin(pin)
+
     def settings_view() -> dict:
         style = db.one("SELECT value FROM settings WHERE key='drawing_style' ORDER BY id DESC LIMIT 1")
         return {"providers": {b: turns.provider_name(b) for b in BLOCKS},
@@ -274,13 +307,13 @@ def create_app(config: Config | None = None) -> FastAPI:
                 "drawing_styles": DRAWING_STYLES}
 
     @app.get("/api/settings")
-    def get_settings(x_parent_pin: str | None = Header(None)):
-        require_pin(x_parent_pin)
+    def get_settings(request: Request, x_parent_pin: str | None = Header(None)):
+        require_parent(request, x_parent_pin)
         return settings_view()
 
     @app.post("/api/settings")
-    def post_settings(body: SettingsIn, x_parent_pin: str | None = Header(None)):
-        require_pin(x_parent_pin)
+    def post_settings(body: SettingsIn, request: Request, x_parent_pin: str | None = Header(None)):
+        require_parent(request, x_parent_pin)
         changes = {}
         for block, name in body.providers.items():
             if name not in providers.CHOICES.get(block, ()):
@@ -296,8 +329,8 @@ def create_app(config: Config | None = None) -> FastAPI:
         return settings_view()
 
     @app.post("/api/pictures/missing")
-    async def missing_pictures(x_parent_pin: str | None = Header(None)):
-        require_pin(x_parent_pin)
+    async def missing_pictures(request: Request, x_parent_pin: str | None = Header(None)):
+        require_parent(request, x_parent_pin)
         if "image" in turns.check():
             raise HTTPException(409, turns.check_codes()["image"])
         return {"queued": turns.pictures.enqueue_missing()}
@@ -305,7 +338,8 @@ def create_app(config: Config | None = None) -> FastAPI:
     @app.get("/api/config")
     def client_config():
         return {"language": locale["code"], "app_name": locale["app_name"], "ui": locale["ui"],
-                "motif_names": {key: locale["spoken"][key] for key in MOTIFS}}
+                "motif_names": {key: locale["spoken"][key] for key in MOTIFS},
+                "google_client_id": config.google_client_id, "animals": ANIMALS}
 
     @app.get("/manifest.webmanifest")
     def manifest():
@@ -316,7 +350,7 @@ def create_app(config: Config | None = None) -> FastAPI:
 
     # Phones keep old stylesheets and scripts otherwise: version them by content and always revalidate.
     page = (STATIC / "index.html").read_text(encoding="utf-8")
-    for name in ("style.css", "app.js"):
+    for name in ("style.css", "app.js", "account.js"):
         version = hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:12]
         page = page.replace(f'"/{name}"', f'"/{name}?v={version}"')
 

@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 CONTENT_TABLES = ("stories", "recordings", "transcripts", "sections", "audio", "settings",
-                  "scenes", "figures", "figure_refs", "images")
+                  "scenes", "figures", "figure_refs", "images",
+                  "story_owners")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stories(
@@ -51,6 +52,24 @@ CREATE TABLE IF NOT EXISTS picture_jobs(
 CREATE TABLE IF NOT EXISTS coloring_jobs(
   section_id TEXT PRIMARY KEY REFERENCES sections(id), status TEXT NOT NULL, error TEXT,
   created_at TEXT NOT NULL);
+-- Accounts (only used with Google sign-in). Profiles are hidden, never deleted.
+CREATE TABLE IF NOT EXISTS groups(
+  id TEXT PRIMARY KEY, admin TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS members(
+  email TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id), created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS invites(
+  group_id TEXT NOT NULL REFERENCES groups(id), email TEXT NOT NULL, created_at TEXT NOT NULL,
+  PRIMARY KEY(group_id, email));
+CREATE TABLE IF NOT EXISTS sessions(
+  token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT NOT NULL, created REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS profiles(
+  id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES groups(id), emoji TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS profiles_no_delete BEFORE DELETE ON profiles
+  BEGIN SELECT RAISE(ABORT, 'profiles are never deleted'); END;
+CREATE TABLE IF NOT EXISTS story_owners(
+  story_id TEXT PRIMARY KEY REFERENCES stories(id), group_id TEXT NOT NULL REFERENCES groups(id),
+  profile_id TEXT NOT NULL REFERENCES profiles(id), created_at TEXT NOT NULL);
 -- Work queue, not content: the status may change.
 CREATE TABLE IF NOT EXISTS jobs(
   id TEXT PRIMARY KEY, story_id TEXT NOT NULL REFERENCES stories(id),
@@ -97,6 +116,10 @@ class DB:
         marks = ",".join("?" * len(values))
         with self.lock:
             self.con.execute(f"INSERT INTO {table}({cols}) VALUES({marks})", tuple(values.values()))
+
+    def execute(self, sql: str, *args):
+        with self.lock:
+            self.con.execute(sql, args)
 
     def queue_picture_job(self, table: str, section_id: str):
         with self.lock:

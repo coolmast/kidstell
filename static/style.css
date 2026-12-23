@@ -4,21 +4,21 @@ body { margin: 0; font: 1.2rem/1.5 ui-rounded, "Nunito", system-ui, sans-serif; 
 .screen { height: 100dvh; display: flex; flex-direction: column; align-items: center;
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); gap: 12px; }
 [hidden] { display: none !important; }
-button { font: inherit; border: 0; border-radius: 16px; background: #fff; color: inherit; cursor: pointer;
-  padding: .4em 1em; box-shadow: 0 4px 0 #cbb8e8; touch-action: manipulation; }
+button { font: inherit; border: 0; border-radius: 12px; background: #fff; color: inherit; cursor: pointer;
+  padding: .35em .9em; box-shadow: 0 3px 0 #cbb8e8; touch-action: manipulation; }
 button:active { transform: translateY(3px); box-shadow: 0 1px 0 #cbb8e8; }
 button:disabled { opacity: .35; }
-.round { width: 76px; height: 76px; border-radius: 50%; font-size: 36px; padding: 0; flex: none; }
-.big { width: 128px; height: 128px; font-size: 64px; }
-.castle { font-size: 84px; line-height: 1.1; }
+.round { width: 56px; height: 56px; border-radius: 50%; font-size: 26px; padding: 0; flex: none; }
+.big { width: 88px; height: 88px; font-size: 42px; }
+.castle { font-size: 68px; line-height: 1.1; }
 #shelf { flex: 1; width: 100%; max-width: 900px; overflow-y: auto; display: grid; gap: 16px; padding: 12px;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-content: start; }
 .book { height: 180px; font-size: 64px; border-radius: 6px 16px 16px 6px; border-left: 12px solid #5b3f8c;
   display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px; }
 .book small { font-size: .9rem; line-height: 1.2; }
 /* touch-action none: otherwise a slight wobble of the finger cancels the long press */
-#parents { position: fixed; right: 8px; bottom: 8px; width: 60px; height: 60px; padding: 0; border-radius: 50%;
-  opacity: .45; font-size: 26px; box-shadow: none; touch-action: none; -webkit-touch-callout: none; }
+#parents { position: fixed; right: 8px; bottom: 8px; width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  opacity: .45; font-size: 22px; box-shadow: none; touch-action: none; -webkit-touch-callout: none; }
 #parents:active { transform: none; }
 #parents.holding { opacity: 1; animation: fill 3s linear forwards;
   background: radial-gradient(#fff 55%, transparent 57%), conic-gradient(#5b3f8c var(--p), #e4d8f7 0); }
@@ -30,19 +30,37 @@ h1 { flex: 1; text-align: center; font-size: 1.4rem; margin: 0; }
 .page { background: #fff; border-radius: 20px; padding: 16px 20px; margin-bottom: 14px; }
 .page p { margin: 0 0 .4em; white-space: pre-line; }
 .page .question { color: #5b3f8c; font-weight: 700; }
-.page button { font-size: 28px; }
+.page button { font-size: 22px; }
 #waiting { font-size: 48px; display: flex; gap: 16px; }
 #waiting span { animation: hop 1s infinite ease-in-out; }
 #waiting span:nth-child(2) { animation-delay: .2s; } #waiting span:nth-child(3) { animation-delay: .4s; }
 @keyframes hop { 50% { transform: translateY(-14px); } }
-#pictures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 520px; }
-#pictures button { font-size: 48px; aspect-ratio: 1; padding: 0; }
+#pictures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 360px; }
+#pictures button { font-size: 36px; aspect-ratio: 1; padding: 0; }
 footer { display: flex; align-items: center; gap: 24px; }
 #mic.recording { background: #ff5c6c; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 18px #ff5c6c55; } }
-dialog { border: 0; border-radius: 20px; padding: 20px; width: min(420px, 92vw); }
-dialog label { display: block; margin: 10px 0; }
-dialog input, dialog select { font: inherit; width: 100%; }
+dialog { border: 0; border-radius: 20px; padding: 20px; width: min(400px, 92vw); color: inherit; font-size: 1rem;
+  box-shadow: 0 12px 40px #2d214055; }
+dialog::backdrop { background: #2d214080; }
+dialog h2 { margin: 0 0 12px; font-size: 1.3rem; }
+dialog h3 { margin: 18px 0 6px; font-size: 1.05rem; color: #5b3f8c; }
+dialog button { background: #efe7fb; }
+dialog label { display: block; margin: 12px 0; font-size: .9rem; font-weight: 700; color: #5b3f8c; }
+input, select { display: block; width: 100%; height: 44px; margin-top: 4px; padding: 0 12px; font: inherit;
+  font-weight: 400; color: #2d2140; background-color: #fbf9ff; border: 2px solid #cbb8e8; border-radius: 12px;
+  appearance: none; -webkit-appearance: none; user-select: text; -webkit-user-select: text; }
+select { padding-right: 38px; cursor: pointer; background-repeat: no-repeat; background-position: right 12px center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%235b3f8c' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+input:focus, select:focus { outline: 0; border-color: #5b3f8c; box-shadow: 0 0 0 3px #5b3f8c33; }
+input::placeholder { color: #8a7ba8; }
+/* the main action of a form */
+dialog form button { display: block; width: 100%; margin-top: 12px; background: #5b3f8c; color: #fff; box-shadow: 0 3px 0 #3d2a61; }
+#drawMissing, #closeParents, #accountClose, #accountBody > button { display: block; width: 100%; margin-top: 10px; }
+#parentMsg:empty, #accountMsg:empty { display: none; }
+#accountBody form small { display: block; margin-top: 8px; font-size: .85rem; color: #6b5b8a; }
+#gate button { margin: 0; }
+#gateClose { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
 
 .page .picture { display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: 14px; margin-bottom: 10px; }
 .page img.picture { object-fit: cover; cursor: pointer; }
@@ -66,10 +84,10 @@ dialog input, dialog select { font: inherit; width: 100%; }
 
 /* Floats over the title so that the big buttons never move */
 #player { position: fixed; z-index: 11; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-  height: 76px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 40px; overflow: hidden;
+  height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 28px; overflow: hidden;
   background: #5b3f8c; color: #fff; box-shadow: 0 4px 14px #0004; }
-#player button { width: 56px; height: 56px; border-radius: 50%; padding: 0; font-size: 28px; box-shadow: none; }
-#player .bars { display: flex; align-items: center; gap: 4px; height: 40px; }
+#player button { width: 40px; height: 40px; border-radius: 50%; padding: 0; font-size: 20px; box-shadow: none; }
+#player .bars { display: flex; align-items: center; gap: 4px; height: 28px; }
 #player .bars i { width: 6px; height: 100%; border-radius: 3px; background: #ffd95c; animation: wave .9s infinite ease-in-out; }
 #player .bars i:nth-child(2) { animation-delay: -.6s; }
 #player .bars i:nth-child(3) { animation-delay: -.3s; }
@@ -82,8 +100,21 @@ dialog input, dialog select { font: inherit; width: 100%; }
 /* phones: stay between the home and the rewrite button */
 @media (max-width: 440px) {
   #player { gap: 6px; padding: 0 8px; }
-  #player button { width: 48px; height: 48px; font-size: 24px; }
   #count { display: none; }
 }
 #viewer a.round { display: flex; align-items: center; justify-content: center; background: #fff; text-decoration: none;
   border-radius: 50%; box-shadow: 0 4px 0 #cbb8e8; }
+
+/* ---- Sign-in and profiles ---- */
+#loginBody { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+#profileGrid { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 20px; max-width: 600px; }
+#profileGrid button { width: 96px; height: 96px; border-radius: 50%; font-size: 52px; padding: 0; }
+#who { position: fixed; left: 8px; top: max(8px, env(safe-area-inset-top)); width: 48px; height: 48px; font-size: 26px; }
+#gate { text-align: center; }
+#question { font-size: 2rem; margin: 0 0 12px; }
+#answers { display: flex; justify-content: center; gap: 14px; margin-bottom: 18px; }
+#answers button { min-width: 60px; font-size: 1.4rem; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; overflow-wrap: anywhere; }
+#accountBody h3 { margin: 16px 0 4px; }
+.row span { min-width: 0; }
+.row button { flex: none; }

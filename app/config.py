@@ -36,6 +36,9 @@ class Config:
     recording_retention: str = field(default_factory=lambda: _env("RECORDING_RETENTION", "forever"))
     parent_pin: str = field(default_factory=lambda: _env("PARENT_PIN"))
 
+    google_client_id: str = field(default_factory=lambda: _env("GOOGLE_CLIENT_ID"))
+    family_signup: str = field(default_factory=lambda: _env("FAMILY_SIGNUP", "first"))
+
     @cached_property
     def locale(self) -> dict:
         return i18n.load(self.app_language)

@@ -20,7 +20,8 @@
     "knight": "A knight!",
     "forest": "A forest!",
     "horse": "A horse!",
-    "unicorn": "A unicorn!"
+    "unicorn": "A unicorn!",
+    "who_are_you": "Who are you? Tap your animal."
   },
   "ui": {
     "new_story": "New story",
@@ -59,6 +60,27 @@
     "pause": "Pause",
     "resume": "Continue",
     "stop": "Stop",
-    "download": "Download"
+    "download": "Download",
+    "account": "Family and account",
+    "switch_profile": "Switch profile",
+    "new_profile": "New profile",
+    "family": "Family",
+    "profiles": "Profiles",
+    "invite": "Invite",
+    "invite_email": "E-mail to invite",
+    "invite_hint": "They sign in with this address and accept the invitation.",
+    "accept_invite": "Accept the invitation from {email}",
+    "not_invited": "This account has not been invited yet.",
+    "remove": "Remove",
+    "hide": "Hide",
+    "restore": "Restore",
+    "leave": "Leave the family",
+    "sign_out": "Sign out",
+    "confirm": "Are you sure?",
+    "login_failed": "Sign-in failed.",
+    "google_unreachable": "Cannot reach Google.",
+    "has_family": "This person already belongs to a family.",
+    "email": "That is not an e-mail address.",
+    "failed": "That did not work."
   }
 }

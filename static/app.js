@@ -4,6 +4,7 @@ const MOTIFS = { castle: "🏰", dragon: "🐉", princess: "👸", girl_knight: 
                  knight: "⚔️", forest: "🌲", horse: "🐴", unicorn: "🦄" };
 const ICON_ERROR = { silence: "not_heard", refused: "try_other", expired: "try_other" };
 let TEXT = {};  // UI texts in the configured language
+let CONFIG = {};
 
 let storyId = null, story = null, recorder = null, polling = 0, busy = false;
 let pendingUpload = null;  // kept until the server has confirmed the recording
@@ -90,7 +91,11 @@ const token = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =
 
 async function api(path, options) {
   const res = await fetch(path, options);
-  if (!res.ok) throw Object.assign(new Error(res.statusText), { status: res.status });
+  if (res.status === 401 && !recorder && !pendingUpload) location.reload();  // signed out: show the sign-in
+  if (!res.ok) {
+    const detail = await res.json().then((d) => d.detail, () => "");
+    throw Object.assign(new Error(res.statusText), { status: res.status, detail });
+  }
   return res.json();
 }
 
@@ -483,12 +488,14 @@ $("settingsForm").onsubmit = async (e) => {
 
 async function start() {
   const config = await api("/api/config");
+  CONFIG = config;
   TEXT = config.ui;
   document.documentElement.lang = config.language;
   document.title = config.app_name;
   document.querySelectorAll("[data-label]").forEach((el) => el.setAttribute("aria-label", TEXT[el.dataset.label]));
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = TEXT[el.dataset.text]; });
   buildPictures(config.motif_names);
+  if (config.google_client_id && !(await signIn())) return;
   await showHome(false);
 }
 start();

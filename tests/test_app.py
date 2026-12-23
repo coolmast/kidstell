@@ -370,3 +370,93 @@ def test_old_sections_without_scene_get_named_references(client):
     names = lambda text: [f["name"] for f in named_figures(db, sid, sections, text)]
     assert names("Then Mira laughed.") == ["Mira"]
     assert names("Nobody was there, only a miracle.") == []
+
+
+# ---- Google sign-in, families and profiles ----
+async def fake_google(credential, client_id):
+    return credential, credential.split("@")[0]
+
+
+def signed_in(app, email):
+    c = TestClient(app)
+    assert c.post("/api/login", json={"credential": email}).status_code == 200
+    return c, c.get("/api/me").json()
+
+
+def play_as(c, emoji):
+    c.cookies.set("profile", c.post("/api/profiles", json={"emoji": emoji}).json()["id"])
+
+
+def family_app(tmp_path, **kw):
+    return create_app(config(tmp_path, google_client_id="client", **kw), verify=fake_google)
+
+
+def test_without_client_id_there_is_no_sign_in(client):
+    assert client.post("/api/login", json={"credential": "a@example.org"}).status_code in (404, 405)
+    assert client.get("/api/stories").status_code == 200
+
+
+def test_only_invited_accounts_join_the_family(tmp_path):
+    app = family_app(tmp_path)
+    with TestClient(app) as anonymous:
+        for url in ("/api/stories", "/api/hints/welcome", "/api/me"):
+            assert anonymous.get(url).status_code == 401
+        parent, me = signed_in(app, "a@example.org")
+        assert me["family"]["is_admin"]
+        stranger, me = signed_in(app, "x@example.org")
+        assert me["family"] is None and me["invites"] == []
+        assert stranger.get("/api/stories").status_code == 403
+        assert stranger.get("/api/hints/welcome").status_code == 403
+
+        # further accounts can be added at any time, also after being removed
+        for email in ("b@example.org", "c@example.org", "b@example.org"):
+            assert parent.post("/api/group/invite", json={"email": email.upper()}).status_code == 200
+            second, me = signed_in(app, email)
+            group_id = me["invites"][0]["group_id"]
+            assert second.post("/api/group/join", json={"group_id": group_id}).status_code == 200
+            assert not second.get("/api/me").json()["family"]["is_admin"]
+            assert second.post("/api/group/invite", json={"email": "x@example.org"}).status_code == 403
+            if email.startswith("b") and len(parent.get("/api/me").json()["family"]["members"]) == 2:
+                assert parent.post("/api/group/remove", json={"email": email}).status_code == 200
+                assert second.get("/api/stories").status_code == 403
+        assert parent.get("/api/me").json()["family"]["members"] == [
+            "a@example.org", "c@example.org", "b@example.org"]
+        assert parent.post("/api/logout").status_code == 200
+        assert parent.get("/api/me").status_code == 401
+
+
+def test_each_profile_has_its_shelf_and_families_are_separate(tmp_path):
+    with TestClient(create_app(config(tmp_path))) as before:  # a story from before sign-in was enabled
+        old = wait(before, upload(before, "/api/stories", "old"))["story_id"]
+    app = family_app(tmp_path, family_signup="open")
+    with TestClient(app):
+        parent, _ = signed_in(app, "a@example.org")
+        assert parent.get("/api/stories").status_code == 403  # no profile chosen yet
+        play_as(parent, "🦊")
+        fox = parent.cookies["profile"]
+        new = wait(parent, upload(parent, "/api/stories", "new"))["story_id"]
+        assert {s["id"] for s in parent.get("/api/stories").json()} == {old, new}
+        play_as(parent, "🐼")
+        assert [s["id"] for s in parent.get("/api/stories").json()] == [old]
+
+        other, _ = signed_in(app, "z@example.org")
+        play_as(other, "🦊")
+        assert other.get("/api/stories").json() == []
+        section = parent.get(f"/api/stories/{new}").json()["sections"][0]
+        for story_id in (old, new):
+            assert other.get(f"/api/stories/{story_id}").status_code == 404
+            assert other.post(f"/api/stories/{story_id}/motif",
+                              json={"motif": "dragon", "client_token": "z"}).status_code == 404
+        assert other.get(section["audio"]).status_code == 404
+        assert other.post(f"/api/sections/{section['id']}/coloring").status_code == 404
+        other.cookies.set("profile", fox)  # someone else's profile is worthless
+        assert other.get("/api/stories").status_code == 403
+
+        # hiding a profile deletes nothing
+        assert parent.post(f"/api/profiles/{fox}", json={"hidden": True}).status_code == 200
+        parent.cookies.set("profile", fox)
+        assert parent.get("/api/stories").status_code == 403
+        play_as(parent, "🦊")  # the animal is free again
+        assert parent.post(f"/api/profiles/{fox}", json={"hidden": False}).status_code == 200
+        parent.cookies.set("profile", fox)
+        assert new in {s["id"] for s in parent.get("/api/stories").json()}

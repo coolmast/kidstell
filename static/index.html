@@ -12,7 +12,20 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main id="home" class="screen">
+  <main id="login" class="screen" hidden>
+    <div class="castle" aria-hidden="true">🏰</div>
+    <div id="loginBody"></div>
+    <p id="loginMsg" role="status"></p>
+  </main>
+
+  <main id="profiles" class="screen" hidden>
+    <div class="castle" aria-hidden="true">🏰</div>
+    <div id="profileGrid"></div>
+    <button id="account" class="round" data-label="account">👪</button>
+  </main>
+
+  <main id="home" class="screen" hidden>
+    <button id="who" class="round" data-label="switch_profile" hidden></button>
     <div class="castle" aria-hidden="true">🏰</div>
     <button id="new" class="round big" data-label="new_story">➕</button>
     <div id="shelf" data-label="bookshelf"></div>
@@ -64,6 +77,18 @@
     <p id="parentMsg" role="status"></p>
     <button id="closeParents" type="button" data-text="close"></button>
   </dialog>
+  <dialog id="gate">
+    <p id="question"></p>
+    <div id="answers"></div>
+    <button id="gateClose" type="button" data-label="close">✖️</button>
+  </dialog>
+
+  <dialog id="accountArea">
+    <div id="accountBody"></div>
+    <p id="accountMsg" role="status"></p>
+    <button id="accountClose" type="button" data-text="close"></button>
+  </dialog>
   <script src="/app.js"></script>
+  <script src="/account.js"></script>
 </body>
 </html>
