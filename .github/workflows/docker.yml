@@ -1,0 +1,123 @@
+# Builds the Docker image and publishes it to ghcr.io/<owner>/<repo>:
+#  - push to main        -> :main and :sha-<commit>
+#  - push of a tag v*    -> :vX.Y.Z, :X.Y, :latest (not for pre-releases like
+#                           v1.0.0-rc1) and a GitHub Release with generated notes
+#  - manual run          -> builds only; tick "push" to publish, and list extra
+#                           tags (e.g. v0.1.0,latest) if wanted
+name: Docker image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    # only affects branch pushes: GitHub ignores path filters for tags
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+    inputs:
+      push:
+        description: "Publish the image to ghcr.io (otherwise just build it)"
+        type: boolean
+        default: false
+      tag:
+        description: "Extra image tags, comma or space separated (e.g. v0.1.0,latest); the commit sha tag is always added"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  PUBLISH: ${{ github.event_name == 'push' || inputs.push }}
+
+jobs:
+  check:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # same as the Dockerfile
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      # fake providers only: no API keys and no calls that cost money
+      - run: python -m pytest -q
+
+  image:
+    name: Build the image
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to ghcr.io
+        if: ${{ env.PUBLISH == 'true' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Turn the free-text input into one "type=raw,value=<tag>" line per tag.
+      # Passed through env, never interpolated into the script.
+      - name: Extra tags
+        id: extra
+        env:
+          EXTRA_TAGS: ${{ inputs.tag }}
+        run: |
+          {
+            echo 'list<<EOF'
+            for t in ${EXTRA_TAGS//,/ }; do echo "type=raw,value=$t"; done
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=sha
+            type=raw,value=main,enable={{is_default_branch}}
+            type=semver,pattern=v{{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            ${{ steps.extra.outputs.list }}
+
+      # linux/amd64 only (the cluster is x64); add linux/arm64 here if that
+      # ever changes - it makes the build several times slower under emulation.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    name: GitHub Release
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # a release made in the GitHub UI creates the tag and exists already
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes $prerelease
