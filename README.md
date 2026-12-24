@@ -13,7 +13,7 @@ Available in English and German (`APP_LANGUAGE`).
 - Start or continue by tapping a picture (castle, dragon, princess, knights, forest, horse, unicorn)
 - Stories end: by tapping the flag, or by themselves with the tenth part (configurable)
 - Every new story gets a random setting (genre, part of the world, era, scenery, friend, magic object, task,
-  weather), so openings stay varied; companions are tracked and may pause for two parts, but nobody gets lost along the way
+  weather) as far as the child's own idea leaves room, so openings stay varied; companions are tracked and may pause for two parts, but nobody gets lost along the way
 - Waiting pictures show their place in the queue
 - Spoken hints guide through the app
 - Bookshelf with cover pictures; continue any story at any time

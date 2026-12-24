@@ -112,18 +112,14 @@ class Turns:
         row = section and self.db.one("SELECT members FROM casts WHERE section_id=?", section["id"])
         return json.loads(row["members"]) if row else []
 
-    def premise(self, story_id: str, position: int) -> dict | None:
-        """Drawn once when a story begins; stories from before have none."""
-        with self.db.lock:
-            row = self.db.one("SELECT data FROM premises WHERE story_id=?", story_id)
-            if row:
-                return json.loads(row["data"])
-            if position != 1:
-                return None
-            earlier = [json.loads(r["data"]) for r in self.db.all("SELECT data FROM premises")]
-            premise = premises.draw(earlier)
-            self.db.insert("premises", story_id=story_id, data=json.dumps(premise), created_at=now())
-            return premise
+    def premise(self, story_id: str, position: int) -> tuple[dict, bool]:
+        """The random setting of a story and whether it is still only a suggestion (a story that begins).
+        Stories from before have none."""
+        row = self.db.one("SELECT data FROM premises WHERE story_id=?", story_id)
+        if row or position != 1:
+            return json.loads(row["data"]) if row else {}, False
+        earlier = [json.loads(r["data"]) for r in self.db.all("SELECT data FROM premises")]
+        return premises.draw(earlier), True
 
     def used_before(self, story_id: str) -> dict:
         titles = self.db.all("SELECT title FROM sections WHERE position=1 AND story_id!=? "
@@ -207,7 +203,7 @@ class Turns:
                  or bool(replaced and self.db.one("SELECT 1 FROM endings WHERE section_id=?", replaced["id"])))
         context = {"section_number": position, "cast_before": cast_before,
                    "ending": "now" if final else "soon" if limit > 0 and position == limit - 1 else "none"}
-        premise = self.premise(job["story_id"], position)
+        premise, suggested = self.premise(job["story_id"], position)
         if premise:
             context["setting"] = premise
         if position == 1:
@@ -244,6 +240,9 @@ class Turns:
                            model=writer.model, created_at=now())
             self.db.insert("scenes", section_id=section_id, scene=section.scene,
                            figure_names=json.dumps(section.scene_figures, ensure_ascii=False))
+            if suggested:  # keep only what the story was built on: the child's own world stays untouched
+                kept = {k: v for k, v in premise.items() if k in section.setting_used}
+                self.db.insert("premises", story_id=job["story_id"], data=json.dumps(kept), created_at=now())
             self.db.insert("casts", section_id=section_id,
                            members=json.dumps(list(cast.values()), ensure_ascii=False))
             if final:

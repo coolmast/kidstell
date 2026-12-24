@@ -23,7 +23,8 @@ class FakeStory:
                        [] if figures else [{"name": "Mira", "appearance": "red curls", "clothing": "blue armor",
                                             "traits": "brave", "appearance_en": "red curls",
                                             "clothing_en": "blue armor"}],
-                       [{"name": "Mira", "status": "companion", "where": "in the tower"}])
+                       [{"name": "Mira", "status": "companion", "where": "in the tower"}],
+                       list((context or {}).get("setting", {})))
 
 
 class FakeTTS:

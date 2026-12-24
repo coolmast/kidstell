@@ -567,3 +567,17 @@ def test_picture_queue_positions(tmp_path):
         await queue.worker
         assert done == ["a", "d", "b", "c"] and queue.position("a") is None
     asyncio.run(scenario())
+
+
+def test_childs_own_world_replaces_the_random_setting(client, tmp_path, monkeypatch):
+    from app.providers import fake
+    seen = []
+
+    async def writer(self, so_far, idea, figures, context=None):
+        seen.append(context.get("setting"))
+        return Section("t", "x", "?", setting_used=[] if so_far else ["sky"])
+    monkeypatch.setattr(fake.FakeStory, "write", writer)
+    sid = wait(client, upload(client, "/api/stories", "o1"))["story_id"]
+    wait(client, upload(client, f"/api/stories/{sid}/recordings", "o2"))
+    assert set(seen[0]) == set(premises.CATEGORIES)  # everything offered at the start
+    assert seen[1] == {"sky": seen[0]["sky"]}  # only what was used stays

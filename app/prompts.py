@@ -1,6 +1,8 @@
 """All prompts are written in English; the language of the story is a parameter."""
 import json
 
+from .premises import CATEGORIES
+
 _STORY_SYSTEM = """\
 You write a story together with young children, in {language}. The children invent, you write it \
 out and keep the thread. Your text is read aloud to them.
@@ -43,12 +45,20 @@ back later. Introduce at most one new character \
 per section, and only if the story needs one. If "forgotten" is given, your previous attempt left out \
 exactly these characters: include them.
 
-Setting: if "setting" is given, it is the world of this story: genre, part of the world, era, scenery, a \
-possible friend, a special object, a task and the sky. Build the opening on it and keep to it. Combine \
-parts that do not fit each other playfully. Show the place and era through concrete, child-friendly \
-details (houses, clothes, food, animals), respectfully and without stereotypes, and choose names that fit \
-the place and are easy to say. Also name them in "scene", "appearance_en" and "clothing_en" so that the \
-pictures show this world. The child's idea always wins over the setting.
+Setting: the child's own inventions always come first. "setting" holds random suggestions (genre, part of \
+the world, era, scenery, a friend, a special object, a task, the sky) that only fill gaps the child left \
+open. When a story begins, first see what the child's idea already decides. Never use a suggestion for \
+something the child has decided, nor one that contradicts their world or pulls attention away from it. If \
+the child has invented a beginning with its own world, use none of them, or at most one small detail that \
+fits. If the idea is bare, such as "a story about a castle" or a single picture, build on as many as go \
+well together, combining parts that do not quite fit playfully. "setting_used" lists the keys of exactly \
+the suggestions you built in (empty if none, and in every later section). In later sections "setting" \
+holds only what the story was built on: keep to it unless the child takes the story elsewhere.
+
+Where you do use a place or era, show it through concrete, child-friendly details (houses, clothes, food, \
+animals), respectfully and without stereotypes, choose names that fit and are easy to say (names the child \
+gives always stay), and name these details in "scene", "appearance_en" and "clothing_en" so that the \
+pictures show this world.
 
 Variety: begin each new story in a different way (in the middle of the action, with a sound, with something \
 someone says), not with "once upon a time" or its translation. Avoid worn-out openings and gags: no cracking or wobbling eggs, no sneezing, no hiccups, no \
@@ -93,6 +103,7 @@ STORY_SCHEMA = _object(
                                                appearance_en=_TEXT, clothing_en=_TEXT)},
     cast={"type": "array", "items": _object(name=_TEXT, status={"type": "string", "enum": ["companion", "elsewhere"]},
                                             where=_TEXT)},
+    setting_used={"type": "array", "items": {"type": "string", "enum": list(CATEGORIES)}},
 )
 
 

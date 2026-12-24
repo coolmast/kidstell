@@ -17,6 +17,7 @@ class Section:
     scene_figures: list[str] = field(default_factory=list)
     figures: list[dict] = field(default_factory=list)
     cast: list[dict] = field(default_factory=list)  # who is where at the end of the section
+    setting_used: list[str] = field(default_factory=list)  # suggestions a new story was built on
 
 
 @dataclass
