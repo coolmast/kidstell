@@ -16,7 +16,7 @@ from .auth import ANIMALS, Auth, verify_google
 from .config import BLOCKS, Config
 from .db import DB, new_id, now
 from .hints import hint_path
-from .pictures import COLORING
+from .pictures import COLORING, ILLUSTRATION
 from .providers.base import ProviderError
 from .storage import Storage
 from .turns import ACTIVE, LEGACY_MOTIFS, MOTIFS, Turns
@@ -108,6 +108,10 @@ def create_app(config: Config | None = None, verify=verify_google) -> FastAPI:
             last = sections[-1]["position"] if sections else 0
             if kind == "rewrite" and not last:
                 raise HTTPException(409, "empty")
+            if kind != "rewrite" and turns.finished(story_id):
+                raise HTTPException(409, "finished")
+            if kind == "finish" and not last:
+                raise HTTPException(409, "empty")
             job_id = new_id()
             db.insert("jobs", id=job_id, story_id=story_id, kind=kind, status="queued",
                       position=last if kind == "rewrite" else last + 1,
@@ -144,7 +148,8 @@ def create_app(config: Config | None = None, verify=verify_google) -> FastAPI:
                 if cover:
                     break
             result.append({"id": story["id"], "title": sections[0]["title"] if sections else "…", "cover": cover,
-                           "motif": LEGACY_MOTIFS.get(motif["motif"], motif["motif"]) if motif else None, "sections": len(sections)})
+                           "motif": LEGACY_MOTIFS.get(motif["motif"], motif["motif"]) if motif else None, "sections": len(sections),
+                           "finished": turns.finished(story["id"])})
         return result
 
     @app.get("/api/stories/{story_id}")
@@ -161,9 +166,12 @@ def create_app(config: Config | None = None, verify=verify_google) -> FastAPI:
                              "drawing": bool(db.one("SELECT 1 FROM picture_jobs WHERE section_id=? "
                                                     "AND status IN ('queued','running')", s["id"])),
                              "coloring_busy": bool(db.one("SELECT 1 FROM coloring_jobs WHERE section_id=? "
-                                                          "AND status IN ('queued','running')", s["id"]))})
+                                                          "AND status IN ('queued','running')", s["id"])),
+                             "queue": turns.pictures.position(s["id"], ILLUSTRATION),
+                             "coloring_queue": turns.pictures.position(s["id"], COLORING)})
         job = db.one("SELECT * FROM jobs WHERE story_id=? ORDER BY created_at DESC LIMIT 1", story_id)
-        return {"id": story_id, "sections": sections, "job": job_view(job) if job else None}
+        return {"id": story_id, "sections": sections, "finished": turns.finished(story_id),
+                "job": job_view(job) if job else None}
 
     async def read_upload(audio: UploadFile) -> tuple[bytes, str]:
         mime = (audio.content_type or "").split(";")[0].strip().lower()
@@ -194,6 +202,8 @@ def create_app(config: Config | None = None, verify=verify_google) -> FastAPI:
     async def continue_with_recording(story_id: str, request: Request, audio: UploadFile = File(...),
                                       client_token: str = Form(...)):
         story_or_404(request, story_id)
+        if turns.finished(story_id) and not db.one("SELECT 1 FROM jobs WHERE client_token=?", client_token):
+            raise HTTPException(409, "finished")
         data, mime = await read_upload(audio)
         return save_recording(story_id, data, mime, client_token)
 
@@ -216,6 +226,11 @@ def create_app(config: Config | None = None, verify=verify_google) -> FastAPI:
     async def rewrite(story_id: str, request: Request, client_token: str = Form(...)):
         story_or_404(request, story_id)
         return job_view(new_job(story_id, "rewrite", client_token))
+
+    @app.post("/api/stories/{story_id}/finish")
+    async def finish(story_id: str, request: Request, client_token: str = Form(...)):
+        story_or_404(request, story_id)
+        return job_view(new_job(story_id, "finish", client_token))
 
     @app.get("/api/jobs/{job_id}")
     def job(job_id: str, request: Request):

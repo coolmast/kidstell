@@ -1,11 +1,11 @@
-"""Background pictures. Illustrations (and missing character reference sheets) are drawn automatically, one
-after another within a story so that characters stay the same. Coloring pages cost almost as much and are
-therefore only drawn when a child taps for one."""
+"""Background pictures, drawn one at a time so that the app knows each picture's place in the queue and
+characters stay the same within a story. Coloring pages cost almost as much and are therefore only drawn
+when a child taps for one; a child is waiting then, so they go first."""
 import asyncio
+import itertools
 import json
 import logging
 import re
-from collections import defaultdict
 
 from .db import DB, new_id, now
 from .prompts import COLORING_PROMPT, STYLES, reference_prompt, scene_prompt
@@ -46,9 +46,10 @@ def named_figures(db: DB, story_id: str, sections: list[dict], text: str) -> lis
 class Pictures:
     def __init__(self, turns):
         self.turns, self.db, self.storage = turns, turns.db, turns.storage
-        self.tasks: set[asyncio.Task] = set()
-        self.locks = defaultdict(asyncio.Lock)
-        self.slots = asyncio.Semaphore(2)  # at most two stories at a time
+        self.waiting: list[tuple[bool, int, str, str]] = []  # (not urgent, order of arrival, section, table)
+        self.current: tuple[str, str] | None = None
+        self.order = itertools.count()
+        self.worker: asyncio.Task | None = None
 
     def style(self) -> str:
         row = self.db.one("SELECT value FROM settings WHERE key='drawing_style' ORDER BY id DESC LIMIT 1")
@@ -77,18 +78,29 @@ class Pictures:
         return count
 
     def _start(self, section_id: str, table: str):
-        task = asyncio.create_task(self.run(section_id, table))
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        self.waiting.append((table != COLORING, next(self.order), section_id, table))
+        if not self.worker or self.worker.done():
+            self.worker = asyncio.create_task(self._work())
+
+    async def _work(self):
+        while self.waiting:
+            item = min(self.waiting)
+            self.waiting.remove(item)
+            self.current = item[2:]
+            await self.run(*self.current)
+            self.current = None
+
+    def position(self, section_id: str, table: str = ILLUSTRATION) -> int | None:
+        """0: being drawn right now, 1: next in line, None: not queued."""
+        if self.current == (section_id, table):
+            return 0
+        for place, item in enumerate(sorted(self.waiting), 1):
+            if item[2:] == (section_id, table):
+                return place
+        return None
 
     async def run(self, section_id: str, table: str):
-        if table == COLORING:
-            # only needs the finished illustration: do not queue behind new pictures of the story
-            await self._attempt(section_id, table, self._color)
-            return
-        story_id = self.db.one("SELECT story_id FROM sections WHERE id=?", section_id)["story_id"]
-        async with self.locks[story_id], self.slots:
-            await self._attempt(section_id, table, self._draw)
+        await self._attempt(section_id, table, self._color if table == COLORING else self._draw)
 
     async def _attempt(self, section_id: str, table: str, work):
         self.db.set_picture_job(table, section_id, "running")

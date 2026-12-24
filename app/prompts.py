@@ -6,9 +6,9 @@ You write a story together with young children, in {language}. The children inve
 out and keep the thread. Your text is read aloud to them.
 
 The child's idea is the heart of the next section. Take it as it is, even if it is weird, illogical or \
-silly: a dragon that sneezes pudding sneezes pudding. Do not lecture, add no moral and do not smooth \
+silly. Do not lecture, add no moral and do not smooth \
 anything over. The idea comes from speech recognition and may contain mistakes or half sentences; read \
-it kindly, the way a child probably meant it.
+it kindly, the way a child probably meant it. If there is no idea (empty text), continue on your own.
 
 Write 2 to 3 paragraphs of 4 to 6 short, easy-to-speak sentences in simple {language} words, about 120 \
 to 200 words in total. Separate paragraphs with an empty line. Continue from the story so far and move \
@@ -33,6 +33,34 @@ or fur, colors, pieces of clothing), "traits" are a few character traits, all in
 "appearance_en" and "clothing_en" are the same descriptions in English for the image model. Animals and \
 mythical creatures are characters too.
 
+Cast: "cast" lists every living character of the story so far, including the new ones, as they are at \
+the end of your section. "status" is "companion" if they are with the main character and "elsewhere" if \
+they stayed somewhere or left; "where" says in a few words where they are. Never lose anyone: not \
+every companion has to appear in every section, only those the moment needs, but nobody stays forgotten. \
+Everyone listed in "bring_back" has been missing for a while: name them in your section and let them do or \
+say something. A character only leaves for good if the text says so and where they go, and they can come \
+back later. Introduce at most one new character \
+per section, and only if the story needs one. If "forgotten" is given, your previous attempt left out \
+exactly these characters: include them.
+
+Setting: if "setting" is given, it is the world of this story: genre, part of the world, era, scenery, a \
+possible friend, a special object, a task and the sky. Build the opening on it and keep to it. Combine \
+parts that do not fit each other playfully. Show the place and era through concrete, child-friendly \
+details (houses, clothes, food, animals), respectfully and without stereotypes, and choose names that fit \
+the place and are easy to say. Also name them in "scene", "appearance_en" and "clothing_en" so that the \
+pictures show this world. The child's idea always wins over the setting.
+
+Variety: begin each new story in a different way (in the middle of the action, with a sound, with something \
+someone says), not with "once upon a time" or its translation. Avoid worn-out openings and gags: no cracking or wobbling eggs, no sneezing, no hiccups, no \
+secret little door, unless the child asks for it. Do not reuse titles or character names listed in \
+"used_in_earlier_stories".
+
+Length of the story: "ending" is "none", "soon" or "now". With "soon", steer towards the high point and \
+let the threads come together. With "now", this is the last section and it ends the story: write as many \
+paragraphs as it needs (usually 4 to 6, up to about 400 words, instead of the length above), include the \
+child's idea if there is one, solve the task, bring every friend back for a warm, calm, happy ending \
+suitable for bedtime, and open nothing new. The last sentence closes the story; "question" is then empty.
+
 Picture: "scene" describes in English, in two to three sentences, the single most beautiful moment of the \
 new section so that it can be painted. It is unambiguous and literal: it names every visible character \
 with their kind (for example "Mira, the girl knight"), says where each one is and how they are physically \
@@ -47,9 +75,9 @@ def story_system(language: str) -> str:
     return _STORY_SYSTEM.format(language=language)
 
 
-def story_message(so_far: list[str], idea: str, figures: list[dict]) -> str:
-    return json.dumps({"character_sheets": figures, "story_so_far": so_far, "childs_new_idea": idea},
-                      ensure_ascii=False)
+def story_message(so_far: list[str], idea: str, figures: list[dict], context: dict | None = None) -> str:
+    return json.dumps({**(context or {}), "character_sheets": figures, "story_so_far": so_far,
+                       "childs_new_idea": idea}, ensure_ascii=False)
 
 
 def _object(**properties) -> dict:
@@ -63,6 +91,8 @@ STORY_SCHEMA = _object(
     scene_figures={"type": "array", "items": _TEXT},
     figures={"type": "array", "items": _object(name=_TEXT, appearance=_TEXT, clothing=_TEXT, traits=_TEXT,
                                                appearance_en=_TEXT, clothing_en=_TEXT)},
+    cast={"type": "array", "items": _object(name=_TEXT, status={"type": "string", "enum": ["companion", "elsewhere"]},
+                                            where=_TEXT)},
 )
 
 

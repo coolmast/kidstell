@@ -15,14 +15,15 @@ class FakeSTT:
 class FakeStory:
     name = model = "fake"
 
-    async def write(self, so_far, idea, figures):
+    async def write(self, so_far, idea, figures, context=None):
         n = len(so_far) + 1
-        return Section("The sneezing egg", f"Section {n}. Once upon a time there was an idea: {idea} "
+        return Section("The sneezing egg", f"Section {n}. Mira listened. Once upon a time there was an idea: {idea} "
                        "Everyone was amazed. Then something wobbled in the tower.", "What happens now?",
                        "An egg wobbles in the tower.", ["Mira"],
                        [] if figures else [{"name": "Mira", "appearance": "red curls", "clothing": "blue armor",
                                             "traits": "brave", "appearance_en": "red curls",
-                                            "clothing_en": "blue armor"}])
+                                            "clothing_en": "blue armor"}],
+                       [{"name": "Mira", "status": "companion", "where": "in the tower"}])
 
 
 class FakeTTS:

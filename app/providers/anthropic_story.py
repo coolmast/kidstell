@@ -18,7 +18,8 @@ class AnthropicStory:
         self.system = story_system(config.locale["language_name"])
         self.client = anthropic.AsyncAnthropic(api_key=config.anthropic_api_key, timeout=90.0)
 
-    async def write(self, so_far: list[str], idea: str, figures: list[dict]) -> Section:
+    async def write(self, so_far: list[str], idea: str, figures: list[dict],
+                    context: dict | None = None) -> Section:
         extra = {}
         if self.model.startswith(FALLBACK_MODELS):
             extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
@@ -30,7 +31,7 @@ class AnthropicStory:
                 model=self.model,
                 max_tokens=8000,
                 system=self.system,
-                messages=[{"role": "user", "content": story_message(so_far, idea, figures)}],
+                messages=[{"role": "user", "content": story_message(so_far, idea, figures, context)}],
                 output_config=output_config,
                 **extra,
             )

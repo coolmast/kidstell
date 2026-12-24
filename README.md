@@ -11,6 +11,10 @@ Available in English and German (`APP_LANGUAGE`).
 
 - Tell a story by voice; the app transcribes it, writes the next part and reads it aloud, ending with a question
 - Start or continue by tapping a picture (castle, dragon, princess, knights, forest, horse, unicorn)
+- Stories end: by tapping the flag, or by themselves with the tenth part (configurable)
+- Every new story gets a random setting (genre, part of the world, era, scenery, friend, magic object, task,
+  weather), so openings stay varied; companions are tracked and may pause for two parts, but nobody gets lost along the way
+- Waiting pictures show their place in the queue
 - Spoken hints guide through the app
 - Bookshelf with cover pictures; continue any story at any time
 - "Try it differently" writes a new version of the last part
@@ -76,6 +80,7 @@ All settings are environment variables, normally in `.env`. Restart after change
 | `LOCAL_IMAGE_MODEL` | empty | Only if `sd-server` offers several models: the one this app draws with |
 | `ILLUSTRATION_SIZE` | `1008x672` | Size of illustrations, `<width>x<height>` |
 | `RECORDING_RETENTION` | `forever` | `forever`, hours (`12h`) or days (`30d`); older recordings are deleted for good |
+| `STORY_MAX_SECTIONS` | `10` | A story ends with this part at the latest; `0` means no limit |
 | `PARENT_PIN` | empty | PIN of the parents' area; without it the area stays locked |
 | `GOOGLE_CLIENT_ID` | empty | OAuth client ID; switches on Google sign-in |
 | `FAMILY_SIGNUP` | `first` | Who may start a family: `first` (only the first account) or `open` (any Google account) |

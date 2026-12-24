@@ -16,6 +16,7 @@ class Section:
     scene: str = ""  # English, for the image model
     scene_figures: list[str] = field(default_factory=list)
     figures: list[dict] = field(default_factory=list)
+    cast: list[dict] = field(default_factory=list)  # who is where at the end of the section
 
 
 @dataclass
@@ -41,7 +42,8 @@ class StoryWriter(Protocol):
     name: str
     model: str
 
-    async def write(self, so_far: list[str], idea: str, figures: list[dict]) -> Section: ...
+    async def write(self, so_far: list[str], idea: str, figures: list[dict],
+                    context: dict | None = None) -> Section: ...
 
 
 class TextToSpeech(Protocol):

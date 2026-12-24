@@ -118,6 +118,11 @@ async function showHome(speak) {
     const small = document.createElement("small");
     small.textContent = s.title;
     b.append(small);
+    if (s.finished) {
+      const flag = document.createElement("i");
+      flag.textContent = "🏁";
+      b.append(flag);
+    }
     b.onclick = () => openStory(s.id);
     return b;
   }));
@@ -175,6 +180,9 @@ function render() {
 }
 
 // ---- Pictures ----
+// Place in the queue; nothing while this very picture is being painted.
+const queueText = (place) => (place > 0 ? `⏳ ${place}` : "");
+
 function pictureSlot(s) {
   let el;
   if (s.image) {
@@ -183,7 +191,11 @@ function pictureSlot(s) {
     el.onclick = () => view(s.image);
   } else {
     el = document.createElement("div");
-    if (s.drawing) { const span = document.createElement("span"); span.textContent = "🎨"; el.append(span); }
+    if (s.drawing) {
+      const span = document.createElement("span"); span.textContent = "🎨"; el.append(span);
+      const place = document.createElement("small"); place.className = "queue"; place.textContent = queueText(s.queue);
+      el.append(place);
+    }
     else el.hidden = true;
   }
   el.className = "picture";
@@ -222,7 +234,7 @@ async function watchPictures() {
       const page = $("pages").querySelectorAll(".page")[i];
       if (i < 0 || !page) continue;
       const old = story.sections[i];
-      if (old.image !== s.image || old.drawing !== s.drawing) page.querySelector(".picture").replaceWith(pictureSlot(s));
+      if (old.image !== s.image || old.drawing !== s.drawing || old.queue !== s.queue) page.querySelector(".picture").replaceWith(pictureSlot(s));
       if (old.image !== s.image || old.coloring !== s.coloring || old.audio !== s.audio) fillTools(page.querySelector(".tools"), s);
       story.sections[i] = s;
     }
@@ -266,6 +278,7 @@ async function openColoring(section) {
   const show = (url) => { section.coloring = url; view(url, name); hint("coloring_ready"); };
   if (section.coloring) return show(section.coloring);
   view(null);
+  $("viewerWait").querySelector(".queue").textContent = "";
   hint("coloring_wait");
   const fail = () => { if (run === viewing) { closeViewer(); hint("error"); } };
   try {
@@ -275,6 +288,7 @@ async function openColoring(section) {
       if (run !== viewing) return;
       if (s?.coloring) return show(s.coloring);
       if (!s?.coloring_busy) return fail();
+      $("viewerWait").querySelector(".queue").textContent = queueText(s.coloring_queue);
       await new Promise((r) => setTimeout(r, 2000));
     }
   } catch (e) { fail(); }
@@ -288,7 +302,13 @@ function setBusy(value) {
   $("help").disabled = value;
   $("rewrite").disabled = value || !story?.sections.length;
   $("all").disabled = !story?.sections.some((s) => s.audio);
-  if (value) $("pictures").hidden = true;
+  // A finished story can be read, listened to and ended differently, but not continued.
+  const done = !!story?.finished;
+  $("mic").hidden = $("help").hidden = done;
+  $("next").hidden = !done || value;
+  $("finish").hidden = done || !story?.sections.length;
+  $("finish").disabled = value;
+  if (value || done) $("pictures").hidden = true;
 }
 
 // Polls until the turn is finished. The text shows up as soon as it is written.
@@ -340,7 +360,7 @@ async function submit(send) {
   } catch (e) {
     if (run !== polling) return;
     setBusy(false);
-    if (e.status === 409) return openStory(storyId);
+    if (e.status === 409) { pendingUpload = null; return openStory(storyId); }
     hint("error");
     showRetry(() => submit(send));
   }
@@ -411,6 +431,20 @@ $("rewrite").onclick = () => {
   const form = new FormData();
   form.append("client_token", token());
   submit(() => api(`/api/stories/${storyId}/rewrite`, { method: "POST", body: form }));
+};
+$("next").onclick = () => { stop(); newStory(); };
+// Ending a story cannot be undone, so it takes a second tap.
+$("finish").onclick = () => {
+  if (busy || !storyId) return;
+  $("finishAsk").showModal();
+  hint("finish_ask");
+};
+$("finishNo").onclick = () => { $("finishAsk").close(); stop(); };
+$("finishYes").onclick = () => {
+  $("finishAsk").close();
+  const form = new FormData();
+  form.append("client_token", token());
+  submit(() => api(`/api/stories/${storyId}/finish`, { method: "POST", body: form }));
 };
 addEventListener("beforeunload", (e) => { if (recorder || pendingUpload) e.preventDefault(); });
 

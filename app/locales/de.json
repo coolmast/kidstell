@@ -21,7 +21,9 @@
     "forest": "Ein Wald!",
     "horse": "Ein Pferd!",
     "unicorn": "Ein Einhorn!",
-    "who_are_you": "Wer bist du? Tippe auf dein Tier."
+    "who_are_you": "Wer bist du? Tippe auf dein Tier.",
+    "the_end": "Ende.",
+    "finish_ask": "Soll die Geschichte jetzt zu Ende gehen? Dann tippe auf den grünen Haken."
   },
   "ui": {
     "new_story": "Neue Geschichte",
@@ -81,6 +83,8 @@
     "google_unreachable": "Keine Verbindung zu Google.",
     "has_family": "Diese Person gehört schon zu einer Familie.",
     "email": "Das ist keine E-Mail-Adresse.",
-    "failed": "Das hat nicht geklappt."
+    "failed": "Das hat nicht geklappt.",
+    "finish": "Geschichte beenden",
+    "yes": "Ja"
   }
 }

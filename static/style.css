@@ -37,7 +37,15 @@ h1 { flex: 1; text-align: center; font-size: 1.4rem; margin: 0; }
 @keyframes hop { 50% { transform: translateY(-14px); } }
 #pictures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 360px; }
 #pictures button { font-size: 36px; aspect-ratio: 1; padding: 0; }
-footer { display: flex; align-items: center; gap: 24px; }
+footer { display: flex; align-items: center; gap: 18px; }
+.queue { display: block; font-size: 1rem; color: #8a7ba8; text-align: center; }
+.queue:empty { display: none; }
+.page div.picture { flex-direction: column; }
+.book { position: relative; }
+.book i { position: absolute; top: 4px; right: 6px; font-size: 22px; font-style: normal; }
+#finishAsk { text-align: center; }
+#finishAsk p { font-size: 64px; margin: 0 0 12px; }
+#finishAsk button { margin: 0 10px; }
 #mic.recording { background: #ff5c6c; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 18px #ff5c6c55; } }
 dialog { border: 0; border-radius: 20px; padding: 20px; width: min(400px, 92vw); color: inherit; font-size: 1rem;

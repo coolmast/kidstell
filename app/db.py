@@ -7,7 +7,7 @@ from pathlib import Path
 
 CONTENT_TABLES = ("stories", "recordings", "transcripts", "sections", "audio", "settings",
                   "scenes", "figures", "figure_refs", "images",
-                  "story_owners")
+                  "story_owners", "casts", "premises", "endings")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS stories(
@@ -52,6 +52,13 @@ CREATE TABLE IF NOT EXISTS picture_jobs(
 CREATE TABLE IF NOT EXISTS coloring_jobs(
   section_id TEXT PRIMARY KEY REFERENCES sections(id), status TEXT NOT NULL, error TEXT,
   created_at TEXT NOT NULL);
+-- Who is part of the story after a section, the random setting of a story, and sections that end it.
+CREATE TABLE IF NOT EXISTS casts(
+  section_id TEXT PRIMARY KEY REFERENCES sections(id), members TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS premises(
+  story_id TEXT PRIMARY KEY REFERENCES stories(id), data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS endings(
+  section_id TEXT PRIMARY KEY REFERENCES sections(id), created_at TEXT NOT NULL);
 -- Accounts (only used with Google sign-in). Profiles are hidden, never deleted.
 CREATE TABLE IF NOT EXISTS groups(
   id TEXT PRIMARY KEY, admin TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -125,7 +132,7 @@ class DB:
         with self.lock:
             self.con.execute(
                 f"INSERT INTO {table}(section_id, status, created_at) VALUES(?, 'queued', ?) "
-                "ON CONFLICT(section_id) DO UPDATE SET status='queued', error=NULL "
+                "ON CONFLICT(section_id) DO UPDATE SET status='queued', error=NULL, created_at=excluded.created_at "
                 "WHERE status IN ('done','failed')", (section_id, now()))
 
     def set_picture_job(self, table: str, section_id: str, status: str, error: str | None = None):

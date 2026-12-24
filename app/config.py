@@ -35,6 +35,7 @@ class Config:
     openai_image_quality: str = field(default_factory=lambda: _env("OPENAI_IMAGE_QUALITY", "low"))
     illustration_size: str = field(default_factory=lambda: _env("ILLUSTRATION_SIZE", "1008x672"))
     recording_retention: str = field(default_factory=lambda: _env("RECORDING_RETENTION", "forever"))
+    story_max_sections: int = field(default_factory=lambda: int(_env("STORY_MAX_SECTIONS", "10")))  # 0: no limit
     parent_pin: str = field(default_factory=lambda: _env("PARENT_PIN"))
 
     google_client_id: str = field(default_factory=lambda: _env("GOOGLE_CLIENT_ID"))

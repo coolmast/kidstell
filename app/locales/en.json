@@ -21,7 +21,9 @@
     "forest": "A forest!",
     "horse": "A horse!",
     "unicorn": "A unicorn!",
-    "who_are_you": "Who are you? Tap your animal."
+    "who_are_you": "Who are you? Tap your animal.",
+    "the_end": "The end.",
+    "finish_ask": "Shall the story end now? Then tap the green check mark."
   },
   "ui": {
     "new_story": "New story",
@@ -81,6 +83,8 @@
     "google_unreachable": "Cannot reach Google.",
     "has_family": "This person already belongs to a family.",
     "email": "That is not an e-mail address.",
-    "failed": "That did not work."
+    "failed": "That did not work.",
+    "finish": "Finish the story",
+    "yes": "Yes"
   }
 }

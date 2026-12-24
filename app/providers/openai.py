@@ -54,13 +54,14 @@ class OpenAIStory:
     def __init__(self, config: Config):
         self.config, self.model = config, config.openai_story_model
 
-    async def write(self, so_far: list[str], idea: str, figures: list[dict]) -> Section:
+    async def write(self, so_far: list[str], idea: str, figures: list[dict],
+                    context: dict | None = None) -> Section:
         result = await _post(self.config, "/responses", json={
             "model": self.model,
             "store": False,
             "input": [
                 {"role": "system", "content": story_system(self.config.locale["language_name"])},
-                {"role": "user", "content": story_message(so_far, idea, figures)},
+                {"role": "user", "content": story_message(so_far, idea, figures, context)},
             ],
             "text": {"format": {"type": "json_schema", "name": "section", "strict": True,
                                 "schema": STORY_SCHEMA}},
@@ -108,7 +109,7 @@ class OpenAITTS:
     async def speak(self, text: str) -> Speech:
         base = self.config.openai_base_url.replace("https://", "wss://").replace("http://", "ws://")
         try:
-            async with asyncio.timeout(120):
+            async with asyncio.timeout(180):
                 async with websockets.connect(f"{base}/realtime?model={self.model}",
                                               additional_headers=_auth(self.config),
                                               max_size=None) as ws:

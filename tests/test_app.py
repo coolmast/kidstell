@@ -1,9 +1,11 @@
 import asyncio
 import base64
+import io
 import json
 import re
 import sqlite3
 import time
+import wave
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -12,13 +14,14 @@ import pytest
 from fastapi.testclient import TestClient
 from websockets.asyncio.server import serve
 
-from app import i18n, retention
+from app import i18n, premises, retention
 from app.config import Config
 from app.main import create_app
 from app.pictures import named_figures
 from app.providers import anthropic_story, openai
-from app.providers.base import ProviderError
-from app.turns import MOTIFS
+from app.providers.base import ProviderError, Section
+from app.providers.openai import wav_bytes
+from app.turns import MOTIFS, join_wavs, speech_parts
 
 FAKE = {"stt": "fake", "story": "fake", "tts": "fake", "image": "fake"}
 
@@ -467,3 +470,100 @@ def test_each_profile_has_its_shelf_and_families_are_separate(tmp_path):
         assert parent.post(f"/api/profiles/{fox}", json={"hidden": False}).status_code == 200
         parent.cookies.set("profile", fox)
         assert new in {s["id"] for s in parent.get("/api/stories").json()}
+
+
+# ---- Endings, cast, settings, picture queue ----
+
+def finish(client, sid, token):
+    return client.post(f"/api/stories/{sid}/finish", data={"client_token": token})
+
+
+def test_finished_story_cannot_be_continued(client, tmp_path):
+    job = wait(client, upload(client, "/api/stories", "f1"))
+    sid = job["story_id"]
+    assert wait(client, finish(client, sid, "f2").json())["status"] == "done"
+    story = client.get(f"/api/stories/{sid}").json()
+    assert story["finished"] and story["sections"][-1]["question"] == "Ende."
+    assert client.get("/api/stories").json()[0]["finished"]
+    r = client.post(f"/api/stories/{sid}/recordings", files={"audio": ("a", b"v", "audio/webm")},
+                    data={"client_token": "f3"})
+    assert r.status_code == 409
+    assert len(list(tmp_path.glob("stories/*/recordings/*"))) == 1
+    assert client.post(f"/api/stories/{sid}/motif", json={"motif": "dragon", "client_token": "f4"}).status_code == 409
+    assert finish(client, sid, "f5").status_code == 409
+    # another ending is still an ending
+    wait(client, client.post(f"/api/stories/{sid}/rewrite", data={"client_token": "f6"}).json())
+    again = client.get(f"/api/stories/{sid}").json()
+    assert again["finished"] and again["sections"][-1]["version"] == 2
+
+
+def test_story_ends_by_itself(tmp_path):
+    with TestClient(create_app(config(tmp_path, story_max_sections=2))) as c:
+        sid = wait(c, upload(c, "/api/stories", "m1"))["story_id"]
+        assert not c.get(f"/api/stories/{sid}").json()["finished"]
+        wait(c, upload(c, f"/api/stories/{sid}/recordings", "m2"))
+        assert c.get(f"/api/stories/{sid}").json()["finished"]
+
+
+def test_forgotten_companion_is_asked_for_again(client, tmp_path, monkeypatch):
+    from app.providers import fake
+    sid = wait(client, upload(client, "/api/stories", "c1"))["story_id"]
+    seen = []
+
+    async def forgetful(self, so_far, idea, figures, context=None):
+        seen.append(context)
+        text = "Mira winks." if "forgotten" in context else "Nobody is here."
+        if context["section_number"] < 4:
+            text = "Nobody is here."
+        return Section("t", text, "?")
+    monkeypatch.setattr(fake.FakeStory, "write", forgetful)
+    for token in ("c2", "c3", "c4"):
+        wait(client, upload(client, f"/api/stories/{sid}/recordings", token))
+    # two parts without Mira are fine, in the third she has to come back
+    assert [c.get("bring_back") for c in seen] == [None, None, ["Mira"], ["Mira"]]
+    assert [c.get("forgotten") for c in seen] == [None, None, None, ["Mira"]]
+    assert seen[0]["setting"] and seen[0]["cast_before"][0]["name"] == "Mira"
+    assert client.get(f"/api/stories/{sid}").json()["sections"][-1]["text"] == "Mira winks."
+    con = sqlite3.connect(tmp_path / "kidstell.db")
+    assert con.execute("SELECT COUNT(*) FROM casts WHERE members LIKE '%Mira%'").fetchone()[0] == 4
+
+
+def test_settings_do_not_repeat():
+    for options in premises.CATEGORIES.values():
+        assert len(options) >= 20 and len(set(options)) == len(options)
+    earlier = []
+    for _ in range(20):
+        earlier.append(premises.draw(earlier))
+    for name in premises.CATEGORIES:
+        assert len({p[name] for p in earlier}) == 20, name
+
+
+def test_long_text_is_read_in_parts():
+    text = "\n\n".join(["wort " * 100] * 4)
+    assert len(speech_parts(text)) == 4 and "\n\n".join(speech_parts(text)) == text
+    one = wav_bytes(b"\x00\x00" * 10)
+    with wave.open(io.BytesIO(join_wavs([one, one]))) as w:
+        assert w.getnframes() == 20
+
+
+def test_picture_queue_positions(tmp_path):
+    from app.pictures import COLORING, Pictures
+
+    async def scenario():
+        queue = Pictures(SimpleNamespace(db=None, storage=None))
+        gate, done = asyncio.Event(), []
+
+        async def run(section_id, table):
+            await gate.wait()
+            done.append(section_id)
+        queue.run = run
+        queue._start("a", "picture_jobs")
+        await asyncio.sleep(0)
+        queue._start("b", "picture_jobs")
+        queue._start("c", "picture_jobs")
+        queue._start("d", COLORING)  # a child is waiting: goes first
+        assert [queue.position("a"), queue.position("d", COLORING), queue.position("b"), queue.position("c")] == [0, 1, 2, 3]
+        gate.set()
+        await queue.worker
+        assert done == ["a", "d", "b", "c"] and queue.position("a") is None
+    asyncio.run(scenario())
